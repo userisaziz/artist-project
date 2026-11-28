@@ -8,6 +8,7 @@ import { FormScreen, FormHeading } from '../../../src/components/common/FormScre
 import { AppText } from '../../../src/components/common/AppText';
 import { AppButton } from '../../../src/components/common/AppButton';
 import { AppTextField } from '../../../src/components/common/AppTextField';
+import { CheckboxRow } from '../../../src/components/common/CheckboxRow';
 import { useTheme } from '../../../src/core/theme/theme-provider';
 import { useArtistProfile, useArtistWrite } from '../../../src/hooks/artist-onboarding/artist-onboarding';
 import { pickImages, uploadImage } from '../../../src/api/artist-onboarding/upload';
@@ -38,13 +39,15 @@ export default function IdentityStep() {
   const [checked, setChecked] = useState(false); // validate on blur and on submit, not while typing
   const [sides, setSides] = useState(EMPTY);
   const [submitting, setSubmitting] = useState(false);
+  // New details are only sent with explicit consent; details already on file were consented to when sent.
+  const [consented, setConsented] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const onFile = replacing ? null : profile?.kyc ?? null;
   const valid = isValidAadhaar(digits);
   const { front, back } = sides;
   // A key is only set once its upload finished, so both keys mean nothing is still uploading.
-  const details: KycInput | null = !onFile && valid && front.key && back.key
+  const details: KycInput | null = !onFile && valid && front.key && back.key && consented
     ? { aadhaar_number: digits, front_key: front.key, back_key: back.key }
     : null;
   const ready = !!onFile || !!details;
@@ -69,6 +72,7 @@ export default function IdentityStep() {
     setSides(EMPTY);
     setChecked(false);
     setError(null);
+    setConsented(false);
     setReplacing(true);
   };
 
@@ -127,9 +131,19 @@ export default function IdentityStep() {
       )}
       <View style={{ marginTop: 16, padding: 14, borderRadius: 14, backgroundColor: theme.colors.washTop }}>
         <AppText variant="caption" style={{ color: theme.colors.textSecondary, lineHeight: 19 }}>
-          Your Aadhaar is encrypted and only seen by our verification team.
+          We only accept Aadhaar for now. Your Aadhaar is encrypted and only seen by our verification team.
         </AppText>
       </View>
+      {onFile ? null : (
+        <View style={{ marginTop: 12 }}>
+          <CheckboxRow checked={consented} onChange={setConsented} label="I agree to share my Aadhaar for verification">
+            <AppText variant="caption" style={{ color: theme.colors.textMuted }}>
+              We collect your Aadhaar number and card photos only to confirm your identity before clients can book you. They
+              are stored encrypted and never shown to clients.
+            </AppText>
+          </CheckboxRow>
+        </View>
+      )}
       {error ? <AppText variant="caption" style={{ color: theme.colors.error, marginTop: theme.spacing.md }}>{error}</AppText> : null}
     </FormScreen>
   );
