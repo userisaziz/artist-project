@@ -19,6 +19,8 @@ import { errorMessage } from '../../../src/core/api/error-message';
 import { useMyReviews } from '../../../src/hooks/reviews/reviews';
 import { useMyFollowers } from '../../../src/hooks/feed/feed';
 import { useEnquirySummary } from '../../../src/hooks/quotes/quotes';
+import { useUnreadCount } from '../../../src/hooks/notifications/notifications';
+import { shareArtistProfile } from '../../../src/utils/common/share';
 import { formatAverage } from '../../../src/utils/reviews/format';
 import type { ReviewSummary } from '../../../src/types/reviews/reviews';
 import { Icon } from '../../../src/components/common/Icon';
@@ -44,6 +46,7 @@ export default function ArtistMe() {
   const reviews = useMyReviews();
   const followers = useMyFollowers();
   const enquiries = useEnquirySummary();
+  const unread = useUnreadCount(false); // Home's bell polls it
   const [switching, setSwitching] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const name = profile?.business_name ?? '';
@@ -81,6 +84,11 @@ export default function ArtistMe() {
         <View style={{ marginTop: 16 }}>
           <AppButton label="View public profile" variant="secondary" onPress={() => router.push('/artist/public-profile')} />
         </View>
+        {profile ? (
+          <View style={{ marginTop: 10 }}>
+            <AppButton label="Share my profile" variant="outline" onPress={() => { void shareArtistProfile(profile.id, profile.business_name); }} />
+          </View>
+        ) : null}
         <View style={{ marginTop: 14 }}>
           <RequirementsBanner onOpen={(action) => router.push(action as Href)} />
         </View>
@@ -94,13 +102,14 @@ export default function ArtistMe() {
           <View style={{ height: 1, backgroundColor: theme.colors.separator }} />
           <MenuRow label="Enquiries" detail={enquiries.data?.open ? `${enquiries.data.open} open` : undefined} onPress={() => router.push('/artist/enquiries')} />
           <MenuRow label="My shop" onPress={() => router.push('/artist/shop')} />
-          <MenuRow label="Posts & articles" detail="+ New post" onPress={() => router.push('/artist/posts')} />
+          <MenuRow label="Posts & articles" onPress={() => router.push('/artist/posts')} />
           <MenuRow label="Followers" detail={followers.data ? String(followers.data.pages[0]?.total ?? 0) : undefined} onPress={() => router.push('/artist/followers')} />
           <MenuRow label="My services" detail={String(profile?.services.length ?? 0)} onPress={() => router.push('/artist/services')} />
           <MenuRow label="Portfolio" detail={String(profile?.photos.length ?? 0)} onPress={() => router.push('/artist/portfolio')} />
           <EditProfileRow />
           <MenuRow label="Working hours" onPress={() => router.push('/artist/working-hours')} />
           <MenuRow label="Earnings" onPress={() => router.push('/artist/earnings')} />
+          <MenuRow label="Notifications" detail={unread.data ? `${unread.data} new` : undefined} onPress={() => router.push('/artist/notifications')} />
           <MenuRow label="Help & support" onPress={() => router.push('/artist/support')} />
         </Card>
 
