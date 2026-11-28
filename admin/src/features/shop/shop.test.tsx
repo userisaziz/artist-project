@@ -62,6 +62,39 @@ it('opens an order and moves it on', async () => {
   await waitFor(() => expect(calls).toContainEqual({ method: 'POST', path: '/admin/shop/orders/o-1/status', body: { status: 'confirmed' } }))
 }, FLOW_TIMEOUT_MS)
 
+it('holds only the order being saved: its Cancel waits, another order stays workable', async () => {
+  const user = userEvent.setup()
+  let release = () => {}
+  const held = new Promise<void>((resolve) => { release = resolve })
+  db.overrides['/admin/shop/orders?view=all&limit=20'] = () => json(200, { items: [order(), order({ id: 'o-2', code: 'AT-48214' })], next_cursor: null })
+  db.overrides['/admin/shop/orders/o-1/status'] = async () => { await held; return json(200, order({ status: 'confirmed' })) }
+  renderSignedIn('/shop/orders')
+
+  await user.click(await screen.findByRole('button', { name: /#AT-48213/ }, { timeout: FIRST_RENDER_MS }))
+  await user.click(await screen.findByRole('button', { name: 'Mark confirmed' }))
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Cancel order' })).toBeDisabled())
+  expect(screen.getByRole('button', { name: 'Mark confirmed' })).toBeDisabled()
+
+  await user.click(screen.getByRole('button', { name: /#AT-48214/ }))
+  expect(await screen.findByRole('heading', { name: '#AT-48214' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Mark confirmed' })).toBeEnabled()
+  expect(screen.getByRole('button', { name: 'Cancel order' })).toBeEnabled()
+  release()
+  expect(await screen.findByText('#AT-48213 updated')).toBeInTheDocument()
+}, FLOW_TIMEOUT_MS)
+
+it('says why an order couldn’t be moved on', async () => {
+  const user = userEvent.setup()
+  db.overrides['/admin/shop/orders?view=all&limit=20'] = () => json(200, { items: [order()], next_cursor: null })
+  db.overrides['/admin/shop/orders/o-1/status'] = () => json(409, { code: 'conflict', message: 'This order was already cancelled' })
+  renderSignedIn('/shop/orders')
+
+  await user.click(await screen.findByRole('button', { name: /#AT-48213/ }, { timeout: FIRST_RENDER_MS }))
+  await user.click(await screen.findByRole('button', { name: 'Mark confirmed' }))
+  expect(await screen.findByText('This order was already cancelled')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Mark confirmed' })).toBeEnabled()
+}, FLOW_TIMEOUT_MS)
+
 it('shows an error when orders can’t load', async () => {
   db.overrides['/admin/shop/orders?view=all&limit=20'] = () => json(403, { code: 'forbidden', message: 'Not allowed for this account' })
   renderSignedIn('/shop/orders')

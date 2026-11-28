@@ -18,7 +18,8 @@ import { Button } from '@/components/ui/button'
 import { rupees } from '@/lib/format'
 import { toastError } from '@/lib/notify'
 import { useDebouncedValue } from '@/lib/use-debounced-value'
-import { useProductSummary, useSetProductRemoved, useShopProducts } from './queries'
+import { usePendingIds } from '@/lib/use-pending-ids'
+import { shopKeys, useProductSummary, useSetProductRemoved, useShopProducts } from './queries'
 import type { ProductView, ShopProduct } from './types'
 
 const SEARCH_DEBOUNCE_MS = 300
@@ -40,6 +41,7 @@ export function ShopProductsPage() {
   const summaryQuery = useProductSummary()
   const summary = summaryQuery.data
   const removal = useSetProductRemoved()
+  const pendingIds = usePendingIds(shopKeys.setRemoved)
   const [removing, setRemoving] = useState<ShopProduct | null>(null)
   const rows = products.data?.pages.flatMap((p) => p.items) ?? []
   const chips: Chip<ProductView>[] = VIEWS.map((v) => ({ value: v, label: summary ? `${VIEW_LABEL[v]} ${number.format(summary.counts[v])}` : VIEW_LABEL[v] }))
@@ -89,8 +91,8 @@ export function ShopProductsPage() {
             </span>
             <span className="text-right">
               {p.status === 'removed'
-                ? <Button variant="ghost" size="xs" disabled={removal.isPending} onClick={() => restore(p)}>Restore</Button>
-                : <Button variant="ghost" size="xs" className="text-destructive" onClick={() => setRemoving(p)}>Remove</Button>}
+                ? <Button variant="ghost" size="xs" disabled={pendingIds.has(p.id)} onClick={() => restore(p)}>Restore</Button>
+                : <Button variant="ghost" size="xs" className="text-destructive" disabled={pendingIds.has(p.id)} onClick={() => setRemoving(p)}>Remove</Button>}
             </span>
           </GridRow>
         ))}
@@ -114,7 +116,7 @@ export function ShopProductsPage() {
         label="Reason"
         submitLabel="Remove"
         requiredMessage="Add a reason: the artist sees it."
-        pending={removal.isPending}
+        pending={removing !== null && pendingIds.has(removing.id)}
         onClose={() => setRemoving(null)}
         onSubmit={(reason) =>
           removing && removal.mutate({ id: removing.id, reason }, {

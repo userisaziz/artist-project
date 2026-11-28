@@ -10,6 +10,9 @@ export const shopKeys = {
   productSummary: ['admin', 'shop', 'products', 'summary'] as const,
   orders: (view: OrderView) => ['admin', 'shop', 'orders', view] as const,
   orderSummary: ['admin', 'shop', 'orders', 'summary'] as const,
+  /** Mutation keys, so a list can tell which rows have a change in flight (usePendingIds). */
+  setRemoved: ['admin', 'shop', 'products', 'set-removed'] as const,
+  setOrderStatus: ['admin', 'shop', 'orders', 'set-status'] as const,
 }
 
 function paged<T>(path: string, params: Record<string, string>) {
@@ -51,6 +54,7 @@ export function useOrderSummary() {
 export function useSetProductRemoved() {
   const queryClient = useQueryClient()
   return useMutation({
+    mutationKey: shopKeys.setRemoved,
     mutationFn: ({ id, reason }: { id: string; reason: string | null }) =>
       reason === null
         ? api<ShopProduct>(`/admin/shop/products/${id}/restore`, { method: 'POST' })
@@ -62,6 +66,7 @@ export function useSetProductRemoved() {
 export function useSetOrderStatus() {
   const queryClient = useQueryClient()
   return useMutation({
+    mutationKey: shopKeys.setOrderStatus,
     mutationFn: ({ id, status, reason }: { id: string; status: OrderStatus; reason?: string }) =>
       api<ShopOrder>(`/admin/shop/orders/${id}/status`, { method: 'POST', body: reason ? { status, reason } : { status } }),
     onSettled: () => queryClient.invalidateQueries({ queryKey: shopKeys.all }),

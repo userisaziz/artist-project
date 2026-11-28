@@ -17,7 +17,8 @@ import { dateTime, rupees } from '@/lib/format'
 import { toastError } from '@/lib/notify'
 import { useRevealWhenStacked } from '@/lib/use-reveal-when-stacked'
 import { OrderStatusPill } from './OrderStatusPill'
-import { useOrderSummary, useSetOrderStatus, useShopOrders } from './queries'
+import { usePendingIds } from '@/lib/use-pending-ids'
+import { shopKeys, useOrderSummary, useSetOrderStatus, useShopOrders } from './queries'
 import { PAYMENT_LABEL, type OrderStatus, type OrderView, type ShopOrder } from './types'
 
 const COLUMNS = '1.8fr 1.6fr 1.4fr .9fr 1.2fr .9fr'
@@ -88,7 +89,7 @@ export function ShopOrdersPage() {
             </PanelFooter>
           )}
         </Panel>
-        {selected && <div ref={paneRef} className="scroll-mt-4"><OrderPanel order={selected} onClose={() => setSelectedId(null)} /></div>}
+        {selected && <div ref={paneRef} className="scroll-mt-4"><OrderPanel key={selected.id} order={selected} onClose={() => setSelectedId(null)} /></div>}
       </div>
     </>
   )
@@ -96,14 +97,21 @@ export function ShopOrdersPage() {
 
 function OrderPanel({ order: o, onClose }: { order: ShopOrder; onClose: () => void }) {
   const setStatus = useSetOrderStatus()
+  // Pending for this order only: another order's change in flight leaves these buttons alone.
+  const pending = usePendingIds(shopKeys.setOrderStatus).has(o.id)
   const [cancelling, setCancelling] = useState(false)
   const next = NEXT[o.status]
   const open = o.status === 'placed' || o.status === 'confirmed'
-  const run = (status: OrderStatus, reason?: string) =>
-    setStatus.mutate({ id: o.id, status, reason }, {
-      onSuccess: () => { toast.success(status === 'cancelled' ? 'Order cancelled' : 'Order updated'); setCancelling(false) },
-      onError: (e) => toastError(e),
-    })
+  // mutateAsync, not mutate: the outcome is still announced if the admin has moved on to another order meanwhile.
+  const run = async (status: OrderStatus, reason?: string) => {
+    try {
+      await setStatus.mutateAsync({ id: o.id, status, reason })
+      toast.success(`#${o.code} ${status === 'cancelled' ? 'cancelled' : 'updated'}`)
+      setCancelling(false)
+    } catch (e) {
+      toastError(e)
+    }
+  }
   return (
     <Panel className="flex flex-col gap-3 p-4">
       <div className="flex items-start gap-2">
@@ -127,8 +135,8 @@ function OrderPanel({ order: o, onClose }: { order: ShopOrder; onClose: () => vo
         {o.timeline.map((e) => <li key={`${e.status}:${e.at}`}><span className="font-bold capitalize">{e.status}</span> · {dateTime(e.at)}</li>)}
       </ol>
       <div className="flex flex-wrap gap-2">
-        {next && <Button size="page" disabled={setStatus.isPending} onClick={() => run(next.status)}>{next.label}</Button>}
-        {open && <Button size="page" variant="outline" className="text-destructive" onClick={() => setCancelling(true)}>Cancel order</Button>}
+        {next && <Button size="page" disabled={pending} onClick={() => { void run(next.status) }}>{next.label}</Button>}
+        {open && <Button size="page" variant="outline" className="text-destructive" disabled={pending} onClick={() => setCancelling(true)}>Cancel order</Button>}
       </div>
       <RejectReasonDialog
         open={cancelling}
@@ -139,9 +147,9 @@ function OrderPanel({ order: o, onClose }: { order: ShopOrder; onClose: () => vo
         submitLabel="Cancel order"
         dismissLabel="Keep order"
         requiredMessage="Add a reason."
-        pending={setStatus.isPending}
+        pending={pending}
         onClose={() => setCancelling(false)}
-        onSubmit={(reason) => run('cancelled', reason)}
+        onSubmit={(reason) => { void run('cancelled', reason) }}
       />
     </Panel>
   )
