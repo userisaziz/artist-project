@@ -22,6 +22,7 @@ Kind = Literal[
     "requirement_due",
     "requirement_on_hold",
     "requirement_reminder",
+    "portfolio_photo_removed",
     # admin console
     "artist_submitted",
     "ticket_opened",

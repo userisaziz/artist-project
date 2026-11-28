@@ -19,9 +19,11 @@ def get_artist_service(
 
 
 def get_admin_artist_service(
-    session: AsyncSession = Depends(get_db, scope="function"), clock: Clock = Depends(get_clock)
+    session: AsyncSession = Depends(get_db, scope="function"),
+    clock: Clock = Depends(get_clock),
+    storage: ImageStorage = Depends(get_storage),
 ) -> AdminArtistService:
-    return AdminArtistService(session, clock)
+    return AdminArtistService(session, clock, storage)
 
 
 def get_custom_service_review(session: AsyncSession = Depends(get_db, scope="function")) -> CustomServiceReview:

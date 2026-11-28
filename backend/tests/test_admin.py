@@ -1,7 +1,10 @@
 """Admin contract: category management and the artist review queue (approve / reject)."""
 
+import logging
+
 from sqlalchemy import text as sql_text
 
+from app.upload.service import FakeStorage
 from tests.support.artist import approved_artist, complete_profile, submitted_artist, submitted_artist_id
 from tests.support.auth import ADMIN_PHONE, admin_headers, sign_in
 from tests.support.catalog import create_category, seed_categories
@@ -280,6 +283,54 @@ async def test_unknown_or_draft_artist_is_not_found(client, engine):
 
 
 # --- Aadhaar verification ---------------------------------------------------
+
+
+async def test_admin_removes_a_portfolio_photo_and_tells_the_artist_why(client, engine, caplog):
+    caplog.set_level(logging.INFO, logger="art_circle.audit")
+    await seed_categories(engine)
+    admin = await admin_headers(client, engine)
+    artist = await approved_artist(client, engine, "+919845011201", admin)
+    before = (await client.get(f"/api/v1/admin/artists/{artist['id']}", headers=admin)).json()
+    photo = before["photos"][1]
+    FakeStorage.deleted.clear()
+
+    removed = await client.request(
+        "DELETE",
+        f"/api/v1/admin/artists/{artist['id']}/photos/{photo['id']}",
+        headers=admin,
+        json={"reason": "  Shows another artist's work  "},
+    )
+    assert removed.status_code == 200, removed.text
+    body = removed.json()
+    assert body == (await client.get(f"/api/v1/admin/artists/{artist['id']}", headers=admin)).json()  # same shape
+    assert photo["id"] not in [p["id"] for p in body["photos"]]
+    assert len(body["photos"]) == len(before["photos"]) - 1
+    assert FakeStorage.deleted == [photo["key"]]
+    mine = (await client.get("/api/v1/artists/me", headers=artist["headers"])).json()
+    assert photo["id"] not in [p["id"] for p in mine["photos"]]
+
+    inbox = (await client.get("/api/v1/notifications", headers=artist["headers"])).json()["items"]
+    notice = next(n for n in inbox if n["kind"] == "portfolio_photo_removed")
+    assert notice["body"].endswith("Reason: Shows another artist's work")
+    assert notice["link"] == "/artist/portfolio"
+    logged = [r for r in caplog.records if getattr(r, "event", None) == "admin.portfolio_photo_removed"]
+    assert [(r.artist_id, r.photo_id, r.reason) for r in logged] == [
+        (artist["id"], photo["id"], "Shows another artist's work")
+    ]
+
+    # The body is optional; a photo that's gone (or another artist's) is a 404.
+    other = before["photos"][0]
+    no_body = await client.delete(f"/api/v1/admin/artists/{artist['id']}/photos/{other['id']}", headers=admin)
+    assert no_body.status_code == 200
+    again = await client.delete(f"/api/v1/admin/artists/{artist['id']}/photos/{other['id']}", headers=admin)
+    assert again.status_code == 404
+    inbox = (await client.get("/api/v1/notifications", headers=artist["headers"])).json()["items"]
+    assert [n["kind"] for n in inbox].count("portfolio_photo_removed") == 2
+    assert "Reason:" not in inbox[0]["body"]
+    refused = await client.delete(
+        f"/api/v1/admin/artists/{artist['id']}/photos/{other['id']}", headers=artist["headers"]
+    )
+    assert refused.status_code == 403
 
 
 async def test_admin_detail_shows_masked_aadhaar_and_private_links(client, engine):

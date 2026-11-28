@@ -231,6 +231,12 @@ class RejectIn(APIModel):
     reason: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
 
 
+class PhotoRemovalIn(APIModel):
+    """Why an admin took a portfolio photo down; shown to the artist. Optional; blank counts as none."""
+
+    reason: Annotated[str, StringConstraints(strip_whitespace=True, max_length=500)] | None = None
+
+
 class ArtistOwner(ORMModel):
     id: uuid.UUID
     phone: str

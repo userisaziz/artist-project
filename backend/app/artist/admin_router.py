@@ -3,7 +3,7 @@
 import uuid
 from typing import Literal
 
-from fastapi import APIRouter, Depends, Query, Response
+from fastapi import APIRouter, Body, Depends, Query, Response
 
 from app.artist.admin_service import AdminArtistService
 from app.artist.custom_service_review import CustomServiceReview
@@ -16,6 +16,7 @@ from app.artist.schemas import (
     AdminArtistPage,
     AdminCustomServiceOut,
     AdminCustomServicePage,
+    PhotoRemovalIn,
     RejectIn,
     RevealOut,
 )
@@ -80,6 +81,26 @@ async def reject_artist(
     storage: ImageStorage = Depends(get_storage),
 ) -> dict:
     return admin_detail_out(*await service.reject(admin, artist_id, body.reason), storage)
+
+
+@router.delete(
+    "/artists/{artist_id}/photos/{photo_id}",
+    response_model=AdminArtistDetail,
+    status_code=200,
+    summary="Remove an artist's portfolio photo",
+    description="Deletes the photo and its file, and tells the artist why (`reason` is optional). "
+    "Returns the artist profile as GET /admin/artists/{artist_id} does.",
+)
+async def remove_artist_photo(
+    artist_id: uuid.UUID,
+    photo_id: uuid.UUID,
+    body: PhotoRemovalIn | None = Body(default=None),
+    admin: User = Depends(audited_admin),
+    service: AdminArtistService = Depends(get_admin_artist_service),
+    storage: ImageStorage = Depends(get_storage),
+) -> dict:
+    reason = (body.reason or None) if body else None
+    return admin_detail_out(*await service.remove_photo(admin, artist_id, photo_id, reason), storage)
 
 
 @router.post(
