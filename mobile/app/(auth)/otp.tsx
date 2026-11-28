@@ -77,11 +77,10 @@ export default function OtpScreen() {
 
   const canResend = secondsLeft <= 0 && !resending;
 
-  // Atelier hi-fi "Verify" (v4): step 2 of 3, six code boxes, resend timer, Verify pinned above the keyboard.
+  // Atelier hi-fi "Verify" (v4): six code boxes, resend timer, Verify pinned above the keyboard.
   return (
     <FormScreen
       onBack={() => router.back()}
-      step={2}
       footer={<AppButton label="Verify" onPress={() => { void submit(code); }} loading={busy} disabled={code.length !== 6} />}
     >
       <FormHeading

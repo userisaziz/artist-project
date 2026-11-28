@@ -8,13 +8,13 @@ import { useKeyboardVisible } from '../../hooks/common/use-keyboard-visible';
 import { useTheme } from '../../core/theme/theme-provider';
 import { Icon } from './Icon';
 
-const AUTH_STEPS = 3; // Log in → Verify → Your details (artist onboarding passes its own count)
-
 /**
- * Atelier form frame (Log in, code, sign-up): blush page, round back button beside a 3-step progress bar,
- * keyboard-safe scroll body, and an optional footer (the primary button) pinned above the keyboard.
+ * Atelier form frame (Log in, code, sign-up, artist onboarding): blush page, round back button beside an optional
+ * "step N of M" progress bar, keyboard-safe scroll body, and an optional footer (the primary button) pinned above the
+ * keyboard. The bar only shows when both `step` and `steps` are known: sign-in has no fixed length (a returning
+ * number skips Your details and Choose role), so its screens pass neither.
  */
-export function FormScreen({ onBack, step, steps = AUTH_STEPS, footer, children }: { onBack?: () => void; step?: number; steps?: number; footer?: ReactNode; children: ReactNode }) {
+export function FormScreen({ onBack, step, steps, footer, children }: { onBack?: () => void; step?: number; steps?: number; footer?: ReactNode; children: ReactNode }) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const keyboardUp = useKeyboardVisible();
@@ -25,7 +25,7 @@ export function FormScreen({ onBack, step, steps = AUTH_STEPS, footer, children 
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ flexGrow: 1, paddingTop: insets.top + theme.spacing.sm, paddingHorizontal: gutter, paddingBottom: theme.spacing.md }}
       >
-        {onBack || step ? (
+        {onBack || (step && steps) ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing[3] }}>
             {onBack ? (
               <PressableFeedback
@@ -37,7 +37,7 @@ export function FormScreen({ onBack, step, steps = AUTH_STEPS, footer, children 
                 <Icon name="chevron-left" size={22} />
               </PressableFeedback>
             ) : null}
-            {step ? (
+            {step && steps ? (
               <View style={{ flex: 1, flexDirection: 'row', gap: theme.spacing[1.5] }} accessibilityLabel={`Step ${step} of ${steps}`}>
                 {Array.from({ length: steps }, (_, i) => (
                   <View key={i} style={{ flex: 1, height: 4, borderRadius: theme.radii.pill, backgroundColor: i < step ? theme.colors.brand : theme.colors.progressTrack }} />

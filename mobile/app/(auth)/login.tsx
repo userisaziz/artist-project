@@ -26,11 +26,10 @@ export default function LoginScreen() {
 
   const goBack = () => (router.canGoBack() ? router.back() : router.replace('/welcome'));
 
-  // Atelier hi-fi "Log in" (v4): step 1 of 3, "Your number.", button + terms pinned above the keyboard.
+  // Atelier hi-fi "Log in" (v4): "Your number." (no step count: how many screens follow depends on the number), button + terms pinned above the keyboard.
   return (
     <FormScreen
       onBack={goBack}
-      step={1}
       footer={(
         <>
           <AppText variant="caption" style={{ fontSize: 11, textAlign: 'center', color: theme.colors.textMuted, marginBottom: theme.spacing.sm }}>

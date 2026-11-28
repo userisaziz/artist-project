@@ -58,7 +58,6 @@ export default function SignupScreen() {
   return (
     <FormScreen
       onBack={() => confirmSignOut(signOut)}
-      step={3}
       footer={(
         <View>
           <AppButton label="Continue" onPress={() => { void submit(); }} loading={saving} disabled={!first.trim()} />
