@@ -1,6 +1,6 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { calls, db, installFakeBackend } from '@/test/fake-backend'
+import { calls, db, installFakeBackend, json } from '@/test/fake-backend'
 import { renderSignedIn } from '@/test/render-app'
 import type { AdminBroadcast } from './types'
 
@@ -71,4 +71,58 @@ it('blocks an invalid deep link', async () => {
 
   expect(await screen.findByText('Link must be an in-app path starting with /')).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Send broadcast' })).toBeDisabled()
+})
+
+it('refuses a signup range that ends before it starts, and never counts it', async () => {
+  const user = userEvent.setup()
+  renderSignedIn('/broadcasts')
+
+  await user.type(await screen.findByLabelText('Title', {}, { timeout: 4000 }), 'Hi')
+  await user.type(screen.getByLabelText('Message'), 'There')
+  expect(await screen.findByText('This will reach 2 people, 1 with push.', {}, { timeout: 4000 })).toBeInTheDocument()
+  fireEvent.change(screen.getByLabelText('Signed up from'), { target: { value: '2026-10-20' } })
+  fireEvent.change(screen.getByLabelText('Signed up until'), { target: { value: '2026-10-01' } })
+
+  expect(await screen.findByText(/Pick a date on or after/)).toBeInTheDocument()
+  expect(screen.getByText('Fix the signup dates to see who this reaches.')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Send broadcast' })).toBeDisabled()
+  await new Promise((r) => setTimeout(r, 400)) // past the preview's settle delay
+  expect(calls.some((c) => c.path === '/admin/broadcasts/preview' && JSON.stringify(c.body).includes('2026-10-01'))).toBe(false)
+
+  fireEvent.change(screen.getByLabelText('Signed up until'), { target: { value: '2026-10-30' } })
+  await waitFor(() => expect(screen.queryByText(/Pick a date on or after/)).not.toBeInTheDocument())
+  await waitFor(() => expect(calls.some((c) => c.path === '/admin/broadcasts/preview' && JSON.stringify(c.body).includes('2026-10-30'))).toBe(true))
+})
+
+it('says when the audience can’t be counted, and retries', async () => {
+  let down = true
+  db.overrides['/admin/broadcasts/preview'] = () => (down ? json(403, { code: 'forbidden', message: 'Not allowed' }) : json(200, { recipients: 3, with_push: 2 }))
+  const user = userEvent.setup()
+  renderSignedIn('/broadcasts')
+
+  expect(await screen.findByText(/Couldn’t count this audience\. Not allowed/, {}, { timeout: 4000 })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Send broadcast' })).toBeDisabled()
+  down = false
+  await user.click(screen.getByRole('button', { name: 'Retry' }))
+  expect(await screen.findByText('This will reach 3 people, 2 with push.')).toBeInTheDocument()
+})
+
+it('keeps the confirm dialog open until the send settles, and after a failure', async () => {
+  let release = () => {}
+  const held = new Promise<void>((resolve) => { release = resolve })
+  db.overrides['/admin/broadcasts'] = async () => { await held; return json(422, { code: 'validation_error', message: 'This audience has no recipients' }) }
+  const user = userEvent.setup()
+  renderSignedIn('/broadcasts')
+
+  await user.type(await screen.findByLabelText('Title', {}, { timeout: 4000 }), 'Festive slots open')
+  await user.type(screen.getByLabelText('Message'), 'Book early.')
+  expect(await screen.findByText('This will reach 2 people, 1 with push.', {}, { timeout: 4000 })).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Send broadcast' }))
+  const dialog = await screen.findByRole('dialog')
+  await user.click(within(dialog).getByRole('button', { name: 'Send now' }))
+  expect(await within(dialog).findByRole('button', { name: 'Sending…' })).toBeDisabled()
+  release()
+  expect(await screen.findByText('This audience has no recipients')).toBeInTheDocument()
+  expect(screen.getByRole('dialog')).toBeInTheDocument()
+  expect(screen.getByLabelText('Title')).toHaveValue('Festive slots open')
 })
