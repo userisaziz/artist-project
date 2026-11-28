@@ -55,10 +55,10 @@ const wrap = (ui: ReactElement) => render(
 );
 const searches = () => send.mock.calls.map(([r]) => parseQuery(r.path)).filter((q) => q.path === '/artists').map((q) => q.query);
 
-function serve(artists: (query: Record<string, string>) => { status: number; json: unknown }) {
+function serve(artists: (query: Record<string, string>) => { status: number; json: unknown }, categories: unknown[] = []) {
   send.mockImplementation(async (req: TransportRequest) => {
     const { path, query } = parseQuery(req.path);
-    if (path === '/categories') return { status: 200, json: [] };
+    if (path === '/categories') return { status: 200, json: categories };
     if (path === '/cities') return { status: 200, json: ['Bangalore', 'Pune'] };
     if (path === '/saved/ids') return { status: 200, json: { posts: [], artists: [], products: [] } };
     if (path === '/artists') return artists(query);
@@ -121,6 +121,18 @@ it('rating, home visit and price filters and the sort sheet go to the server', a
   await fireEvent.press(screen.getByRole('button', { name: 'Sort by: Recommended. Change' }));
   await fireEvent.press(await screen.findByRole('button', { name: 'Price: low to high' }));
   await waitFor(() => expect(searches().at(-1)?.sort).toBe('price'));
+});
+
+it('a category can be picked from a sheet, then removed', async () => {
+  serve(() => page([AYESHA]), [{ id: 1, slug: 'mehendi', name: 'Mehendi', subcategories: [] }, { id: 2, slug: 'hair', name: 'Hair', subcategories: [] }]);
+  await wrap(<Explore />);
+  await screen.findByText('Ayesha Mehendi Art');
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Pick a category' }));
+  await fireEvent.press(await screen.findByRole('button', { name: 'Hair' }));
+  await waitFor(() => expect(searches().at(-1)?.category_id).toBe('2'));
+  await fireEvent.press(screen.getByRole('button', { name: 'Remove Hair filter' }));
+  await waitFor(() => expect(searches().at(-1)?.category_id).toBeUndefined());
 });
 
 it('Near me asks the phone where it is, then sorts by distance and shows it', async () => {

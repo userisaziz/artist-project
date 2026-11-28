@@ -34,7 +34,7 @@ import { usePullToRefresh } from '../../../src/hooks/common/use-pull-to-refresh'
 
 const SEARCH_DEBOUNCE_MS = 300;
 const PLACEHOLDER_OPACITY = 0.55;
-type Sheet = 'city' | 'date' | 'price' | 'sort' | null;
+type Sheet = 'city' | 'category' | 'date' | 'price' | 'sort' | null;
 const MENU = { name: 'chevron-down' } as const; // a chip that opens a choice sheet
 
 /** A chip selection seeded from a search param; a new param re-selects the chip. */
@@ -108,7 +108,9 @@ export default function Explore() {
   const close = () => setSheet(null);
 
   const chips: FilterChipSpec[] = [
-    ...(category ? [{ key: 'category', label: category.name, accessibilityLabel: `Remove ${category.name} filter`, trailingIcon: { name: 'close' } as const, active: true, onPress: () => setCategoryId(null) }] : []),
+    category
+      ? { key: 'category', label: category.name, accessibilityLabel: `Remove ${category.name} filter`, trailingIcon: { name: 'close' }, active: true, onPress: () => setCategoryId(null) }
+      : { key: 'category', label: 'Category', accessibilityLabel: 'Pick a category', trailingIcon: MENU, active: false, onPress: () => setSheet('category') },
     { key: 'near', label: explore.locating ? 'Locating…' : 'Near me', accessibilityLabel: 'Near me', icon: { name: 'map-pin' }, active: explore.nearMe, onPress: () => { void explore.toggleNear(); } },
     { key: 'date', label: filters.availableOn ? formatDay(filters.availableOn) : 'Date', accessibilityLabel: 'Date', trailingIcon: MENU, active: !!filters.availableOn, onPress: () => setSheet('date') },
     { key: 'price', label: filters.maxPricePaise ? `Under ${formatPrice(filters.maxPricePaise)}` : 'Price', accessibilityLabel: 'Price', trailingIcon: MENU, active: filters.maxPricePaise !== null, onPress: () => setSheet('price') },
@@ -185,6 +187,14 @@ export default function Explore() {
         ListFooterComponent={list.isFetchingNextPage ? <LoadingView label="Loading more" shape="spinner" /> : null}
       />
       <PlaceSheet visible={sheet === 'city'} current={place} phone={explore.phone} onPick={(next) => { setPlace(next); close(); }} onClose={close} />
+      <ChoiceSheet
+        visible={sheet === 'category'}
+        title="Category"
+        choices={[{ value: null, label: 'All categories' }, ...(categories.data ?? []).map((c) => ({ value: c.id as number | null, label: c.name }))]}
+        selected={categoryId}
+        onPick={(id) => { setCategoryId(id); close(); }}
+        onClose={close}
+      />
       <ChoiceSheet visible={sheet === 'date'} title="Free on" choices={dateChoices(todayKey)} selected={filters.availableOn} onPick={(availableOn) => { set({ availableOn }); close(); }} onClose={close} />
       <ChoiceSheet visible={sheet === 'price'} title="Starting price" choices={priceChoices()} selected={filters.maxPricePaise} onPick={(maxPricePaise) => { set({ maxPricePaise }); close(); }} onClose={close} />
       <ChoiceSheet visible={sheet === 'sort'} title="Sort by" choices={sortChoices()} selected={filters.sort} onPick={(sort) => { set({ sort }); close(); }} onClose={close} />
