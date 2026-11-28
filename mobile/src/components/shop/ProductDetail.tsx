@@ -1,5 +1,6 @@
 import { SaveButton, type SaveToggle } from '../common/SaveButton';
 import { ScrollView, View, useWindowDimensions } from 'react-native';
+import { PressableFeedback } from '../common/PressableFeedback';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppButton } from '../common/AppButton';
 import { AppText } from '../common/AppText';
@@ -19,9 +20,17 @@ const LOW_STOCK = 5;
 
 /** Design product page: photos, seller, name, price with MRP and discount, stock, how to pay, details,
  *  and "Add to cart" / "Buy now". */
-interface ProductDetailProps { productId: string; onOpenCart: () => void; onCheckout: () => void; save?: SaveToggle }
+interface ProductDetailProps {
+  productId: string;
+  onOpenCart: () => void;
+  /** Checks out just this product, leaving the cart alone. */
+  onBuyNow: (productId: string) => void;
+  /** The artist who sells it. */
+  onOpenSeller: (sellerId: string) => void;
+  save?: SaveToggle;
+}
 
-export function ProductDetail({ productId, onOpenCart, onCheckout, save }: ProductDetailProps) {
+export function ProductDetail({ productId, onOpenCart, onBuyNow, onOpenSeller, save }: ProductDetailProps) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
@@ -47,10 +56,17 @@ export function ProductDetail({ productId, onOpenCart, onCheckout, save }: Produ
           {p.photos.map((ph, i) => <Photo key={`${ph.url}:${i}`} uri={ph.url} label={`${p.name}, photo ${i + 1}`} style={{ width, height: width }} />)}
         </ScrollView>
         <View style={{ padding: theme.spacing.md, gap: 10 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <PressableFeedback
+            accessibilityRole="button"
+            accessibilityLabel={`Sold by ${p.seller.business_name}. Open their page`}
+            onPress={() => onOpenSeller(p.seller.id)}
+            hitSlop={6}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'flex-start' }}
+          >
             <Avatar uri={p.seller.photo_url} name={p.seller.business_name} size={28} />
             <AppText variant="label" style={{ color: theme.colors.textPrimary }}>{p.seller.business_name}</AppText>
-          </View>
+            <Icon name="chevron-right" size={16} color={theme.colors.textMuted} />
+          </PressableFeedback>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <AppText variant="display" style={{ flex: 1, fontSize: 26, lineHeight: 30, color: theme.colors.heading }}>{p.name}</AppText>
             {save ? <SaveButton name={p.name} saved={save.isSaved(p.id)} onPress={() => save.toggle(p.id)} /> : null}
@@ -75,7 +91,7 @@ export function ProductDetail({ productId, onOpenCart, onCheckout, save }: Produ
       </ScrollView>
       <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, flexDirection: 'row', gap: 8, paddingHorizontal: theme.spacing.md, paddingTop: 12, paddingBottom: insets.bottom + 12, backgroundColor: theme.colors.surface, borderTopWidth: 1, borderTopColor: theme.colors.separator }}>
         <View style={{ flex: 1 }}><AppButton label="Add to cart" variant="secondary" disabled={out} onPress={() => { cart.add(p); onOpenCart(); }} /></View>
-        <View style={{ flex: 1.2 }}><AppButton label={`Buy now · ${formatPrice(p.price_paise)}`} disabled={out} onPress={() => { cart.add(p); onCheckout(); }} /></View>
+        <View style={{ flex: 1.2 }}><AppButton label={`Buy now · ${formatPrice(p.price_paise)}`} disabled={out} onPress={() => onBuyNow(p.id)} /></View>
       </View>
     </View>
   );

@@ -8,6 +8,7 @@ import { CartProvider } from '../../context/shop/cart-context';
 import { ShopHome } from '../../components/shop/ShopHome';
 import { CheckoutScreen } from '../../components/shop/CheckoutScreen';
 import { CartScreen } from '../../components/shop/CartScreen';
+import { ProductDetail } from '../../components/shop/ProductDetail';
 import { ShopOrderCard } from '../../components/shop/ShopOrderCard';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { orderFixture, productFixture } from '../../mocks/shop/shop';
@@ -134,6 +135,45 @@ it('says so when the cart can’t be re-checked, and keeps it as it was', async 
 
   expect(await screen.findByText(/Couldn’t check the latest prices and stock/)).toBeTruthy();
   expect(screen.getByText('Pastel bridal lip kit')).toBeTruthy();
+});
+
+it('Buy now hands over just that product and leaves the cart alone; the seller row opens their page', async () => {
+  serve({
+    'GET /shop/products': { status: 200, json: { items: [productFixture()], next_cursor: null } },
+    'GET /shop/products/pr-2': { status: 200, json: kit },
+  });
+  const onBuyNow = jest.fn();
+  const onOpenSeller = jest.fn();
+  await wrap(<><ShopHome onOpenProduct={jest.fn()} onOpenCart={jest.fn()} /><ProductDetail productId="pr-2" onOpenCart={jest.fn()} onBuyNow={onBuyNow} onOpenSeller={onOpenSeller} /></>);
+
+  await fireEvent.press(await screen.findByRole('button', { name: 'Add Organic henna cones · 12 pack to cart' }));
+  await fireEvent.press(await screen.findByRole('button', { name: /^Buy now/ }));
+  expect(onBuyNow).toHaveBeenCalledWith('pr-2');
+  expect(screen.getByRole('button', { name: 'Cart, 1 items' })).toBeTruthy(); // nothing added
+  await fireEvent.press(screen.getByRole('button', { name: 'Sold by Meher by Riya. Open their page' }));
+  expect(onOpenSeller).toHaveBeenCalledWith('a2');
+});
+
+it('checking out a Buy now product orders just that one', async () => {
+  const placed: unknown[] = [];
+  serve({
+    'GET /shop/products/pr-2': { status: 200, json: kit },
+    'POST /shop/orders': (req: TransportRequest) => { placed.push(req.body); return { status: 201, json: [orderFixture()] }; },
+  });
+  const onPlaced = jest.fn();
+  await wrap(<CheckoutScreen buyProductId="pr-2" onPlaced={onPlaced} />);
+  await fireEvent.changeText(await screen.findByLabelText('Deliver to'), 'Flat 1204, Koramangala, Bangalore 560034');
+  await fireEvent.press(screen.getByText('Pay on delivery'));
+  await fireEvent.press(screen.getByText('Place order'));
+  await waitFor(() => expect(onPlaced).toHaveBeenCalled());
+  expect(placed[0]).toMatchObject({ items: [{ product_id: 'pr-2', quantity: 1 }] });
+});
+
+it('Buy now shows an error with a retry when the product can’t load', async () => {
+  serve({ 'GET /shop/products/pr-2': { status: 503, json: { code: 'service_unavailable', message: 'Service temporarily unavailable.' } } });
+  await wrap(<CheckoutScreen buyProductId="pr-2" onPlaced={jest.fn()} />);
+
+  expect(await screen.findByRole('button', { name: 'Try again' })).toBeTruthy();
 });
 
 it('a refused order (stock ran out) says why', async () => {

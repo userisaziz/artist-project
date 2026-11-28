@@ -7,27 +7,34 @@ import { AppButton } from '../common/AppButton';
 import { AppText } from '../common/AppText';
 import { AppTextField } from '../common/AppTextField';
 import { BackHeader } from '../common/BackHeader';
-import { EmptyView } from '../common/StateViews';
+import { EmptyView, ErrorView, LoadingView } from '../common/StateViews';
 import { KeyboardAvoider } from '../common/KeyboardAvoider';
 import { useTheme } from '../../core/theme/theme-provider';
 import { errorMessage } from '../../core/api/error-message';
 import { useCart } from '../../context/shop/cart-context';
-import { usePlaceOrder } from '../../hooks/shop/shop';
-import { METHOD_LABEL, groupBySeller } from '../../utils/shop/cart';
+import { usePlaceOrder, useProduct } from '../../hooks/shop/shop';
+import { METHOD_LABEL, groupBySeller, type CartLine } from '../../utils/shop/cart';
 import { ORDER_ADDRESS_MAX, checkoutDraftSchema } from '../../utils/shop/checkout-draft';
 import { formatPrice } from '../../utils/common/format';
 import type { Order, PaymentMethod } from '../../types/shop/shop';
 
 /** Design "Checkout", phase 1: the address, then for each artist how you'll pay them (from what they accept).
  *  Nothing is paid in the app; delivery charges are added per artist on the order. */
-interface CheckoutScreenProps { onPlaced: (orders: Order[]) => void; addressBook?: AddressBook }
+interface CheckoutScreenProps {
+  onPlaced: (orders: Order[]) => void;
+  addressBook?: AddressBook;
+  /** "Buy now": check out just this product (one of it) and leave the cart as it is. */
+  buyProductId?: string;
+}
 
-export function CheckoutScreen({ onPlaced, addressBook }: CheckoutScreenProps) {
+export function CheckoutScreen({ onPlaced, addressBook, buyProductId }: CheckoutScreenProps) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const cart = useCart();
   const place = usePlaceOrder();
-  const groups = groupBySeller(cart.lines);
+  const buyNow = useProduct(buyProductId ?? '');
+  const lines: CartLine[] = buyProductId ? (buyNow.data ? [{ product: buyNow.data, quantity: 1 }] : []) : cart.lines;
+  const groups = groupBySeller(lines);
   const [address, setAddress] = useState('');
   const [pickedId, setPickedId] = useState<string | null>(null);
   const [remember, setRemember] = useState(true);
@@ -41,11 +48,17 @@ export function CheckoutScreen({ onPlaced, addressBook }: CheckoutScreenProps) {
     if (!ready || !draft.success || place.isPending) return;
     place.mutate(
       {
-        items: cart.lines.map((l) => ({ product_id: l.product.id, quantity: l.quantity })),
+        items: lines.map((l) => ({ product_id: l.product.id, quantity: l.quantity })),
         address: draft.data.address,
         payment_methods: Object.fromEntries(groups.map((g) => [g.seller.id, methodFor(g.seller.id, g.methods) as PaymentMethod])),
       },
-      { onSuccess: (orders) => { addressBook?.afterUse(address, pickedId, remember); cart.clear(); onPlaced(orders); } },
+      {
+        onSuccess: (orders) => {
+          addressBook?.afterUse(address, pickedId, remember);
+          if (!buyProductId) cart.clear();
+          onPlaced(orders);
+        },
+      },
     );
   };
 
@@ -53,7 +66,9 @@ export function CheckoutScreen({ onPlaced, addressBook }: CheckoutScreenProps) {
     return (
       <View style={{ flex: 1, backgroundColor: theme.colors.background, paddingTop: insets.top + theme.spacing.sm, paddingHorizontal: theme.spacing.md }}>
         <BackHeader title="Checkout" />
-        <EmptyView message="Your cart is empty." />
+        {!buyProductId ? <EmptyView message="Your cart is empty." />
+          : buyNow.isError ? <ErrorView error={buyNow.error} onRetry={() => { void buyNow.refetch(); }} />
+            : <LoadingView label="Loading the product" />}
       </View>
     );
   }
