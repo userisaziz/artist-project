@@ -32,7 +32,7 @@ it('lands on the Overview by default, with KPIs, the weekly chart and the first 
   expect(screen.getByRole('listitem', { name: 'Week of 27 Jul: 10 bookings' })).toBeInTheDocument()
 
   const artistLink = await screen.findByRole('link', { name: /Ayesha Mehendi Art/ })
-  expect(artistLink).toHaveAttribute('href', '/artists/a-1')
+  expect(artistLink).toHaveAttribute('href', '/artists/a-1?from=queue')
   await user.click(screen.getByRole('link', { name: 'Open queue' }))
   expect(await screen.findByRole('heading', { name: 'Verification queue' })).toBeInTheDocument()
 })

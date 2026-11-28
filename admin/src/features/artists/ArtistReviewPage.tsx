@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { Link, useParams } from 'react-router'
+import { Link, useParams, useSearchParams } from 'react-router'
 import { RotateCw } from 'lucide-react'
 import { toast } from 'sonner'
 import { InitialsAvatar } from '@/components/console/initials-avatar'
@@ -15,6 +15,7 @@ import { ApiError } from '@/lib/api'
 import { dateTime } from '@/lib/format'
 import { toastError } from '@/lib/notify'
 import { PATHS } from '@/lib/paths'
+import { ArtistActivity } from './components/artist-activity'
 import type { AdminCategory, ArtistDetail, Photo } from '@/lib/types'
 import { IdentityPanel } from './components/identity-panel'
 import { KycChecklist } from './components/kyc-checklist'
@@ -34,6 +35,7 @@ interface ArtistReviewPageProps {
 
 export function ArtistReviewPage({ categories }: ArtistReviewPageProps) {
   const { id = '' } = useParams()
+  const [params] = useSearchParams()
   const artist = useArtist(id)
   const review = useReviewArtist(id)
   const suspension = useSuspension(id)
@@ -66,6 +68,7 @@ export function ArtistReviewPage({ categories }: ArtistReviewPageProps) {
     const parent = c?.parent_id != null ? byId.get(c.parent_id) : undefined
     return c ? (parent ? `${parent.name} › ${c.name}` : c.name) : '—'
   }
+  const back = backLink(params.get('from'), a.status)
   const owner = [a.owner.first_name, a.owner.last_name].filter(Boolean).join(' ') || 'No name yet'
 
   const decide = async (decision: { action: 'approve' } | { action: 'reject'; reason: string }) => {
@@ -104,7 +107,7 @@ export function ArtistReviewPage({ categories }: ArtistReviewPageProps) {
   return (
     <div className="flex flex-col">
       <nav aria-label="Breadcrumb" className="text-[12.5px] text-muted-foreground">
-        <Link to={PATHS.artists} className="font-semibold text-primary hover:text-primary-hover">Verification</Link> › {a.business_name}
+        <Link to={back.to} className="font-semibold text-primary hover:text-primary-hover">{back.label}</Link> › {a.business_name}
       </nav>
 
       <div className="mt-3 flex items-center gap-3.5">
@@ -158,7 +161,12 @@ export function ArtistReviewPage({ categories }: ArtistReviewPageProps) {
           onReinstate={() => setConfirming('reinstate')}
         />
       </div>
-      {(a.status === 'approved' || a.status === 'suspended') && <RequirementsCard artistId={a.id} name={a.business_name} />}
+      {(a.status === 'approved' || a.status === 'suspended') && (
+        <>
+          <ArtistActivity artistId={a.id} name={a.business_name} />
+          <RequirementsCard artistId={a.id} name={a.business_name} />
+        </>
+      )}
 
       <ConfirmDialog
         open={confirming === 'approve'}
@@ -310,4 +318,13 @@ function MapPin({ latitude, longitude }: { latitude: number | null; longitude: n
       {latitude.toFixed(5)}, {longitude.toFixed(5)} <span className="sr-only">(open in maps)</span>
     </a>
   )
+}
+
+/**
+ * The breadcrumb goes back where the admin came from (`?from=` on links from the Directory and the queue);
+ * opened from elsewhere, live artists belong to the Directory and the rest to the Verification queue.
+ */
+function backLink(from: string | null, status: ArtistDetail['status']) {
+  const directory = from === 'directory' || (from !== 'queue' && (status === 'approved' || status === 'suspended'))
+  return directory ? { to: PATHS.artistDirectory, label: 'Directory' } : { to: PATHS.artists, label: 'Verification' }
 }

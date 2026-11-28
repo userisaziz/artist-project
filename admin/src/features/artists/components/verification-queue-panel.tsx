@@ -5,7 +5,8 @@ import { Panel } from '@/components/console/panel'
 import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
 import { dateTime } from '@/lib/format'
-import { PATHS, artistPath } from '@/lib/paths'
+import { PATHS } from '@/lib/paths'
+import { reviewPath } from '../utils'
 import { useArtistQueue } from '../queries'
 
 const QUEUE_PREVIEW = 3
@@ -28,7 +29,7 @@ export function VerificationQueuePanel() {
         <ul>
           {artists.map((a) => (
             <li key={a.id} className="border-b border-line-soft last:border-b-0">
-              <Link to={artistPath(a.id)} className="flex items-center gap-2.5 py-2.5 hover:opacity-80">
+              <Link to={reviewPath(a.id, 'queue')} className="flex items-center gap-2.5 py-2.5 hover:opacity-80">
                 <InitialsAvatar name={a.business_name} photoUrl={a.photo_url} size={34} />
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-[13px] font-bold">{a.business_name}</div>

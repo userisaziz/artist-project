@@ -13,10 +13,10 @@ import { PageHeader } from '@/components/PageHeader'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { dateTime } from '@/lib/format'
-import { artistPath } from '@/lib/paths'
 import type { ArtistSummary, ReviewStatus } from '@/lib/types'
 import { useArtistQueue } from './queries'
 import { QUEUE_STATUS } from './status'
+import { reviewPath } from './utils'
 
 const TABS: { value: ReviewStatus; label: string; empty: string }[] = [
   { value: 'pending', label: 'Needs review', empty: 'Nothing here — the queue is clear.' },
@@ -72,7 +72,7 @@ function QueueRow({ artist: a }: { artist: ArtistSummary }) {
   ]
   const status = QUEUE_STATUS[a.status]
   return (
-    <GridRow columns={COLUMNS} to={artistPath(a.id)}>
+    <GridRow columns={COLUMNS} to={reviewPath(a.id, 'queue')}>
       <div className="flex min-w-0 items-center gap-2.5">
         <InitialsAvatar name={a.business_name} photoUrl={a.photo_url} />
         <span className="truncate font-bold">{a.business_name}</span>

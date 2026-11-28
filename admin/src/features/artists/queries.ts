@@ -1,7 +1,7 @@
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/lib/api'
 import { queryRoots } from '@/lib/query-keys'
-import type { ArtistDetail, ArtistRequirements, ArtistSummary, DirectoryPage, DirectoryStatus, DirectorySummary, Page, ReviewStatus, Suspension } from '@/lib/types'
+import type { ArtistDetail, ArtistRequirements, ArtistSummary, DirectoryPage, DirectoryRow, DirectoryStatus, DirectorySummary, Page, ReviewStatus, Suspension } from '@/lib/types'
 
 export const artistKeys = {
   all: queryRoots.artists,
@@ -11,6 +11,7 @@ export const artistKeys = {
   directory: (f: DirectoryFilter) => ['admin', 'artists', 'directory', f.status, f.q] as const,
   directorySummary: ['admin', 'artists', 'directory-summary'] as const,
   requirements: (id: string) => ['admin', 'artists', 'requirements', id] as const,
+  activity: (id: string) => ['admin', 'artists', 'activity', id] as const,
 }
 
 const DIRECTORY_PAGE_SIZE = 20
@@ -34,6 +35,21 @@ export function useArtistDirectory(filter: DirectoryFilter) {
     initialPageParam: null as string | null,
     getNextPageParam: (last) => last.next_cursor,
     placeholderData: keepPreviousData,
+  })
+}
+
+/**
+ * One artist's directory figures (rating, completed bookings, 30-day value). The directory has no lookup by id,
+ * so this searches by business name and picks the row with this id; null if it isn't on the first 100 matches.
+ */
+export function useArtistActivity(id: string, businessName: string) {
+  return useQuery({
+    queryKey: artistKeys.activity(id),
+    queryFn: async (): Promise<DirectoryRow | null> => {
+      const params = new URLSearchParams({ status: 'all', q: businessName, limit: '100' })
+      const page = await api<DirectoryPage>(`/admin/artists/directory?${params.toString()}`)
+      return page.items.find((row) => row.id === id) ?? null
+    },
   })
 }
 

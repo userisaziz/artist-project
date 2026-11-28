@@ -14,11 +14,11 @@ import { PanelToolbar } from '@/components/console/panel-toolbar'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { dateTime, monthYear, rupeesShort } from '@/lib/format'
-import { artistPath } from '@/lib/paths'
 import { useDebouncedValue } from '@/lib/use-debounced-value'
 import type { DirectoryRow, DirectoryStatus } from '@/lib/types'
 import { useArtistDirectory, useDirectorySummary } from './queries'
 import { ARTIST_STATUS } from './status'
+import { reviewPath } from './utils'
 
 const SEARCH_DEBOUNCE_MS = 300
 const COLUMNS = '2.2fr 1fr 1fr .8fr 1fr 1fr .8fr'
@@ -119,7 +119,7 @@ function DirectoryArtistRow({ artist: a }: { artist: DirectoryRow }) {
     ? `Applied ${dateTime(a.created_at)}`
     : `Since ${monthYear(a.created_at)} · ${number.format(a.bookings_total)} ${a.bookings_total === 1 ? 'booking' : 'bookings'}`
   return (
-    <GridRow columns={COLUMNS} to={artistPath(a.id)}>
+    <GridRow columns={COLUMNS} to={reviewPath(a.id, 'directory')}>
       <div className="flex min-w-0 items-center gap-2.5">
         <InitialsAvatar name={a.business_name} photoUrl={a.photo_url} />
         <div className="min-w-0">

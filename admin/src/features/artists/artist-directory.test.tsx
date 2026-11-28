@@ -33,7 +33,7 @@ it('lists every artist with counts, KPIs and filters by status chip', async () =
   renderSignedIn('/artist-directory')
 
   const row = await screen.findByRole('link', { name: /Ayesha Mehendi Art/ }, { timeout: 4000 }) // first render compiles the lazy page
-  expect(row).toHaveAttribute('href', '/artists/a-1')
+  expect(row).toHaveAttribute('href', '/artists/a-1?from=directory')
   expect(within(row).getByText('★ 4.9')).toBeInTheDocument()
   expect(within(row).getByText('₹2.4L')).toBeInTheDocument()
   expect(within(row).getByText(/640 bookings/)).toBeInTheDocument()
@@ -115,3 +115,45 @@ it('an artist missing a requirement shows it on their page, and Remind notifies 
   await user.click(within(card).getByRole('button', { name: 'Remind artist' }))
   await waitFor(() => expect(calls).toContainEqual({ method: 'POST', path: '/admin/requirements/a-1/remind', body: undefined }))
 })
+
+/** Flows that open the lazy review page and wait on several requests outlast Vitest's 5s default on a loaded machine. */
+const FLOW_TIMEOUT_MS = 20_000
+const ACTIVITY = '/admin/artists/directory?status=all&q=Ayesha+Mehendi+Art&limit=100'
+
+it('an artist opened from the Directory leads back there, with their activity and a link to their bookings', async () => {
+  const user = userEvent.setup()
+  db.artist = artist({ status: 'approved' })
+  db.overrides[ACTIVITY] = () => json(200, { items: [{ ...ayesha, id: 'a-9', business_name: 'Ayesha Mehendi Art Studio', rating_average: 3.1 }, ayesha], next_cursor: null })
+  renderSignedIn('/artist-directory')
+  await user.click(await screen.findByRole('link', { name: /Ayesha Mehendi Art/ }, { timeout: 4000 }))
+
+  const breadcrumb = await screen.findByRole('navigation', { name: 'Breadcrumb' })
+  expect(within(breadcrumb).getByRole('link', { name: 'Directory' })).toHaveAttribute('href', '/artist-directory')
+  const activity = await screen.findByRole('region', { name: 'Activity' })
+  expect(await within(activity).findByText('★ 4.9')).toBeInTheDocument() // the row with this id, not the other name match
+  expect(within(activity).getByText('128 reviews')).toBeInTheDocument()
+  expect(within(within(activity).getByRole('group', { name: 'Completed bookings' })).getByText('640')).toBeInTheDocument()
+  expect(within(activity).getByRole('link', { name: 'View bookings' })).toHaveAttribute('href', '/bookings?q=Ayesha+Mehendi+Art')
+}, FLOW_TIMEOUT_MS)
+
+it('an approved artist opened from the Verification queue leads back to the queue', async () => {
+  db.artist = artist({ status: 'approved' })
+  renderSignedIn('/artists/a-1?from=queue')
+  const breadcrumb = await screen.findByRole('navigation', { name: 'Breadcrumb' }, { timeout: 4000 })
+  expect(within(breadcrumb).getByRole('link', { name: 'Verification' })).toHaveAttribute('href', '/artists')
+})
+
+it('the activity panel offers Retry when it can’t load', async () => {
+  const user = userEvent.setup()
+  db.artist = artist({ status: 'approved' })
+  db.overrides[ACTIVITY] = () => json(403, { code: 'forbidden', message: 'Admins only' })
+  renderSignedIn('/artists/a-1')
+  const activity = await screen.findByRole('region', { name: 'Activity' }, { timeout: 4000 })
+  expect(await within(activity).findByRole('alert')).toHaveTextContent('Couldn’t load this artist’s activity.')
+  // A live artist opened from elsewhere (a notification, a booking) belongs to the Directory.
+  expect(within(screen.getByRole('navigation', { name: 'Breadcrumb' })).getByRole('link', { name: 'Directory' })).toBeInTheDocument()
+
+  db.overrides[ACTIVITY] = () => json(200, { items: [ayesha], next_cursor: null })
+  await user.click(within(activity).getByRole('button', { name: 'Retry' }))
+  expect(await within(activity).findByText('★ 4.9')).toBeInTheDocument()
+}, FLOW_TIMEOUT_MS)
