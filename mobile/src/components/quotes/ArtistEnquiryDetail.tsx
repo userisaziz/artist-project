@@ -17,10 +17,13 @@ import { ARTIST_ENQUIRY_PILL, canQuote, customerShortName } from '../../utils/qu
 interface ArtistEnquiryDetailProps {
   enquiryId: string;
   onOpenBooking: (bookingId: string) => void;
+  /** Opens the chat with the customer through the enquiry's booking: artists can only start chats from a booking. */
+  onMessage: (bookingId: string) => void;
+  isOpeningChat: boolean;
 }
 
 /** One enquiry for the artist: what the customer asked, then a quote to send or update, or Decline. */
-export function ArtistEnquiryDetail({ enquiryId, onOpenBooking }: ArtistEnquiryDetailProps) {
+export function ArtistEnquiryDetail({ enquiryId, onOpenBooking, onMessage, isOpeningChat }: ArtistEnquiryDetailProps) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const enquiry = useArtistEnquiry(enquiryId);
@@ -61,6 +64,7 @@ export function ArtistEnquiryDetail({ enquiryId, onOpenBooking }: ArtistEnquiryD
           {e.status === 'cancelled' ? <AppText variant="body" style={{ color: theme.colors.textSecondary }}>The customer withdrew this enquiry.</AppText> : null}
           {e.status === 'expired' ? <AppText variant="body" style={{ color: theme.colors.textSecondary }}>This enquiry has expired.</AppText> : null}
           {e.status === 'accepted' && e.booking_id ? <AppButton label="View booking" onPress={() => onOpenBooking(e.booking_id ?? '')} /> : null}
+          {e.booking_id ? <AppButton label="Message customer" variant="secondary" loading={isOpeningChat} onPress={() => onMessage(e.booking_id ?? '')} /> : null}
         </>
       )}
     </ScrollView>
