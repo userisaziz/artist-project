@@ -6,7 +6,7 @@ import { transport } from '../../core/api/client';
 import { ServiceDetail } from '../../components/directory/ServiceDetail';
 import type { ArtistPublic } from '../../types/directory/directory';
 
-jest.mock('expo-router', () => ({ useRouter: () => ({ back: jest.fn(), push: jest.fn() }), useIsFocused: () => true }));
+jest.mock('expo-router', () => ({ usePathname: () => '/', useRouter: () => ({ back: jest.fn(), push: jest.fn() }), useIsFocused: () => true }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
 
 // Mirrors backend GET /artists/{id} (app/directory/schemas.py).

@@ -14,6 +14,7 @@ jest.mock('../../context/auth/auth-provider', () => ({
   useAuth: () => ({ user: jest.requireActual('../../mocks/auth/auth').userFixture }),
 }));
 jest.mock('expo-router', () => ({
+  usePathname: () => '/',
   useRouter: () => ({ back: jest.fn(), push: mockPush }),
   useLocalSearchParams: () => ({ id: 'a1' }),
   useIsFocused: () => true,

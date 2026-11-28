@@ -14,6 +14,7 @@ const mockSetParams = jest.fn();
 const mockDismissTo = jest.fn();
 const mockParams: Record<string, string> = { artistId: 'a1', serviceId: 's1', startAt: '2026-12-05T05:30:00Z', addons: 'ad1:4,ad2:1' };
 jest.mock('expo-router', () => ({
+  usePathname: () => '/',
   useRouter: () => ({ back: jest.fn(), push: mockPush, replace: mockReplace, setParams: mockSetParams, dismissTo: mockDismissTo }),
   useLocalSearchParams: () => mockParams,
 }));
