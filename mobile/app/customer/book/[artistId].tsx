@@ -5,7 +5,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppText } from '../../../src/components/common/AppText';
 import { AppButton } from '../../../src/components/common/AppButton';
 import { BackHeader } from '../../../src/components/common/BackHeader';
-import { ErrorView } from '../../../src/components/common/StateViews';
+import { ErrorView, LoadingView } from '../../../src/components/common/StateViews';
+import { ServiceUnavailable } from '../../../src/components/bookings/ServiceUnavailable';
 import { useTheme } from '../../../src/core/theme/theme-provider';
 import { useArtistPublic, useStillAvailable } from '../../../src/hooks/directory/directory';
 import { SlotPicker } from '../../../src/components/directory/SlotPicker';
@@ -23,7 +24,9 @@ export default function DateTimeScreen() {
   const [startAt, setStartAt] = useState<string | null>(null);
   const { notice, setNotice } = useBookingFlow();
   const artist = useArtistPublic(artistId);
-  const service = artist.data?.services.find((s) => s.id === serviceId);
+  const found = artist.data?.services.find((s) => s.id === serviceId);
+  // Made-to-order services are quoted, not booked by slot; a link to one (or to a removed service) can't go on.
+  const service = found?.fulfilment === 'appointment' ? found : undefined;
   const lines = service ? addonLines(service.addons, decodeAddonPicks(addons, service.addons)) : [];
   const quantity = service?.pricing_unit === 'per_unit' ? parseQuantity(qty, service.min_quantity) : 1;
   const price = service ? service.price_paise * quantity + addonsTotal(lines) : 0;
@@ -32,6 +35,7 @@ export default function DateTimeScreen() {
   const chosen = useStillAvailable(artistId, serviceId, startAt);
 
   const pickSlot = (s: string | null) => { setStartAt(s); if (s) setNotice(null); };
+  const backToArtist = () => router.dismissTo({ pathname: '/customer/artist/[id]', params: { id: artistId } });
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
@@ -48,26 +52,28 @@ export default function DateTimeScreen() {
           </View>
         ) : null}
 
-        <SlotPicker artistId={artistId} serviceId={serviceId} value={startAt} onChange={pickSlot} />
+        {artist.isPending ? <LoadingView label="Loading the artist" /> : null}
         {artist.isError ? <ErrorView error={artist.error} onRetry={() => { void artist.refetch(); }} /> : null}
+        {artist.data && !service ? <ServiceUnavailable artistName={artist.data.business_name} onBack={backToArtist} /> : null}
+        {service ? <SlotPicker artistId={artistId} serviceId={serviceId} value={startAt} onChange={pickSlot} /> : null}
       </ScrollView>
 
-      <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: theme.spacing.md, paddingTop: 12, paddingBottom: insets.bottom + 12, backgroundColor: theme.colors.surface, borderTopWidth: 1, borderTopColor: theme.colors.separator, gap: 10 }}>
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-          <AppText variant="subtitle" style={{ color: chosen ? theme.colors.textPrimary : theme.colors.textMuted }}>{chosen ? formatWhen(chosen) : 'Pick a time'}</AppText>
-          {service ? (
+      {service ? (
+        <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: theme.spacing.md, paddingTop: 12, paddingBottom: insets.bottom + 12, backgroundColor: theme.colors.surface, borderTopWidth: 1, borderTopColor: theme.colors.separator, gap: 10 }}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+            <AppText variant="subtitle" style={{ color: chosen ? theme.colors.textPrimary : theme.colors.textMuted }}>{chosen ? formatWhen(chosen) : 'Pick a time'}</AppText>
             <View accessible accessibilityLabel={`Total ${formatPrice(price)}${extras ? `, includes ${extras}` : ''}`} style={{ alignItems: 'flex-end' }}>
               <AppText variant="subtitle" style={{ color: theme.colors.brand }}>{formatPrice(price)}</AppText>
               <AppText variant="caption" style={{ color: theme.colors.textMuted }}>{extras ? `incl. ${extras}` : 'Service only'}</AppText>
             </View>
-          ) : null}
+          </View>
+          <AppButton
+            label="Continue"
+            disabled={!chosen}
+            onPress={() => { if (chosen) router.push({ pathname: '/customer/book/review', params: { artistId, serviceId, startAt: chosen, addons, qty: String(quantity) } }); }}
+          />
         </View>
-        <AppButton
-          label="Continue"
-          disabled={!chosen || !service}
-          onPress={() => { if (chosen) router.push({ pathname: '/customer/book/review', params: { artistId, serviceId, startAt: chosen, addons, qty: String(quantity) } }); }}
-        />
-      </View>
+      ) : null}
     </View>
   );
 }
