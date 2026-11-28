@@ -7,6 +7,7 @@ import { AppText } from '../../../src/components/common/AppText';
 import { EmptyView, ErrorView, LoadingView } from '../../../src/components/common/StateViews';
 import { useTheme } from '../../../src/core/theme/theme-provider';
 import { useArtistBookingsInRange } from '../../../src/hooks/bookings/bookings';
+import { useSchedule } from '../../../src/hooks/artist-schedule/artist-schedule';
 import { formatDay, formatLongDay, formatMonth, istDateKey, monthGrid, monthRange } from '../../../src/utils/common/time';
 import { useNow } from '../../../src/hooks/common/use-now';
 import { AgendaRow } from '../../../src/components/bookings/AgendaRow';
@@ -32,6 +33,7 @@ export default function ArtistCalendar() {
   const [selected, setSelected] = useState(today);
   const { from, to } = monthRange(visible.year, visible.month);
   const range = useArtistBookingsInRange(from, to);
+  const daysOff = new Set(useSchedule().data?.days_off ?? []); // the toggle below shows this query's loading and error
   const byDay = new Map<string, Booking[]>();
   for (const b of range.data ?? []) {
     if (!SHOWN.includes(b.status)) continue;
@@ -67,17 +69,18 @@ export default function ArtistCalendar() {
             const hasConfirmed = day.some((b) => b.status !== 'requested');
             const hasRequested = day.some((b) => b.status === 'requested');
             const count = day.length;
+            const isOff = daysOff.has(key);
             return (
               <PressableFeedback
                 key={key}
                 accessibilityRole="button"
-                accessibilityLabel={`${formatDay(key)}, ${count ? `${count} ${count === 1 ? 'booking' : 'bookings'}` : 'no bookings'}`}
+                accessibilityLabel={`${formatDay(key)}, ${isOff ? 'day off, ' : ''}${count ? `${count} ${count === 1 ? 'booking' : 'bookings'}` : 'no bookings'}`}
                 accessibilityState={{ selected: isSelected }}
                 onPress={() => setSelected(key)}
                 style={{ width: `${100 / 7}%`, height: 42, alignItems: 'center', justifyContent: 'center' }}
               >
-                <View style={{ width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: isSelected ? theme.colors.brand : 'transparent', borderWidth: key === today && !isSelected ? 1 : 0, borderColor: theme.colors.brand }}>
-                  <AppText variant="label" style={{ fontSize: 13, color: isSelected ? theme.colors.textOnBrand : theme.colors.textPrimary }}>{String(Number(key.slice(8)))}</AppText>
+                <View style={{ width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: isSelected ? theme.colors.brand : isOff ? theme.colors.neutralSoft : 'transparent', borderWidth: key === today && !isSelected ? 1 : 0, borderColor: theme.colors.brand }}>
+                  <AppText variant="label" style={{ fontSize: 13, color: isSelected ? theme.colors.textOnBrand : isOff ? theme.colors.textMuted : theme.colors.textPrimary, textDecorationLine: isOff ? 'line-through' : 'none' }}>{String(Number(key.slice(8)))}</AppText>
                 </View>
                 <View style={{ flexDirection: 'row', gap: 2, height: 4, marginTop: 1 }}>
                   {hasConfirmed ? <View style={{ width: 4, height: 4, borderRadius: 2, backgroundColor: theme.colors.accent }} /> : null}
@@ -90,6 +93,10 @@ export default function ArtistCalendar() {
         <View style={{ flexDirection: 'row', gap: 14, marginTop: 6 }}>
           <AppText variant="caption" style={{ color: theme.colors.textMuted }}><AppText variant="caption" style={{ color: theme.colors.accent }}>●</AppText> Booked</AppText>
           <AppText variant="caption" style={{ color: theme.colors.textMuted }}><AppText variant="caption" style={{ color: theme.colors.pendingDot }}>●</AppText> Pending</AppText>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+            <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: theme.colors.neutralSoft }} />
+            <AppText variant="caption" style={{ color: theme.colors.textMuted }}>Day off</AppText>
+          </View>
         </View>
       </View>
 

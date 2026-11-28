@@ -99,6 +99,24 @@ it('the calendar takes a day off', async () => {
   expect(await screen.findByText('Clients can’t book this day. Existing bookings stay.')).toBeTruthy();
 });
 
+it('the day-off switch says when the schedule could not load, and retries', async () => {
+  let fail = true;
+  serve({
+    'GET /artists/me/schedule': () => (fail
+      ? { status: 503, json: { code: 'unavailable', message: 'Server is busy' } }
+      : { status: 200, json: schedule({ days_off: ['2030-11-05'] }) }),
+  });
+  await wrap(<DayOffToggle day="2030-11-05" today="2030-11-01" />);
+
+  expect(screen.getByLabelText('Loading your days off')).toBeTruthy();
+  expect(await screen.findByText(/Couldn’t load your days off/)).toBeTruthy();
+  expect(screen.queryByLabelText('Day off')).toBeNull();
+
+  fail = false;
+  await fireEvent.press(screen.getByRole('button', { name: 'Retry loading days off' }));
+  expect(await screen.findByText('Clients can’t book this day. Existing bookings stay.')).toBeTruthy();
+});
+
 it('the storefront shows the artist’s hours and how far they travel', async () => {
   const artist: ArtistPublic = {
     id: 'a1', business_name: 'Ayesha Mehendi Art', city: 'Bangalore', photo_url: null, cover_url: null,
