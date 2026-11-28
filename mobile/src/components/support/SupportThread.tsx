@@ -12,13 +12,20 @@ import { useTheme } from '../../core/theme/theme-provider';
 import { errorMessage } from '../../core/api/error-message';
 import { useMyTicket, useWriteToSupport } from '../../hooks/support/support';
 import { formatWhen } from '../../utils/common/time';
-import { STATUS_LABEL } from '../../utils/support/issues';
+import { STATUS_LABEL, type SupportSide } from '../../utils/support/issues';
 import { brand } from '../../core/brand/brand';
 
 const MESSAGE_MAX = 1000;
 
+interface SupportThreadProps {
+  ticketId: string;
+  /** Whose app this is. The ticket's booking names its artist, which only means something to the customer:
+   *  on the artist's side it would be their own name, so the line keeps to the service and code. */
+  side?: SupportSide;
+}
+
 /** One ticket: the subject, the thread with support's replies, and a box to write back. */
-export function SupportThread({ ticketId }: { ticketId: string }) {
+export function SupportThread({ ticketId, side = 'customer' }: SupportThreadProps) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const ticket = useMyTicket(ticketId, useIsFocused());
@@ -43,7 +50,7 @@ export function SupportThread({ ticketId }: { ticketId: string }) {
               <AppText variant="subtitle" style={{ flex: 1, color: theme.colors.textPrimary }}>{t.subject}</AppText>
               <StatusPill label={STATUS_LABEL[t.status]} tone={t.status === 'resolved' ? 'neutral' : 'brand'} />
             </View>
-            {t.booking ? <AppText variant="caption" style={{ color: theme.colors.textMuted }}>{`${t.booking.service_name} · ${t.booking.artist_name} · ${t.booking.code}`}</AppText> : null}
+            {t.booking ? <AppText variant="caption" style={{ color: theme.colors.textMuted }}>{side === 'artist' ? `${t.booking.service_name} · ${t.booking.code}` : `${t.booking.service_name} · ${t.booking.artist_name} · ${t.booking.code}`}</AppText> : null}
             {t.messages.map((m) => (
               <View
                 key={m.id}

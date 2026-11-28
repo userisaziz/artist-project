@@ -5,7 +5,7 @@ import { formatDay, istDateKey } from '../../../src/utils/common/time';
 import { customerName } from '../../../src/utils/bookings/status';
 import type { ReportableBooking } from '../../../src/types/support/support';
 
-const REPORTABLE = 3;
+const REPORTABLE = 10; // the newest past and coming bookings, so a problem from a few weeks back can still be picked
 
 // Me → Help & support. The app layer composes the two features: the artist's latest bookings become the
 // "What's it about?" choices.

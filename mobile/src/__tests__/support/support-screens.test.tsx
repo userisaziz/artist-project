@@ -132,3 +132,23 @@ it('the thread shows support’s reply and sends the customer’s answer', async
 
   expect(await screen.findByText('Thank you')).toBeTruthy();
 });
+
+it('the artist’s thread names the booking by service and code, not by the artist’s own name', async () => {
+  serve({ 'GET /support/tickets/t-1': () => ({ status: 200, json: ticketFixture() }) }); // a ticket has its own `status` field
+  await wrap(<SupportThread ticketId="t-1" side="artist" />);
+  expect(await screen.findByText('Bridal Classic · BK-7F3K2Q')).toBeTruthy();
+  expect(screen.queryByText(/Ayesha Mehendi Art/)).toBeNull();
+});
+
+it('the customer’s thread names the booking’s artist', async () => {
+  serve({ 'GET /support/tickets/t-1': () => ({ status: 200, json: ticketFixture() }) });
+  await wrap(<SupportThread ticketId="t-1" />);
+  expect(await screen.findByText('Bridal Classic · Ayesha Mehendi Art · BK-7F3K2Q')).toBeTruthy();
+});
+
+it('the thread offers a retry when the ticket cannot load', async () => {
+  serve({ 'GET /support/tickets/t-1': { status: 404, json: { code: 'not_found', message: 'Ticket not found' } } });
+  await wrap(<SupportThread ticketId="t-1" side="artist" />);
+  expect(await screen.findByText('Ticket not found')).toBeTruthy();
+  expect(screen.getByRole('button', { name: /try again/i })).toBeTruthy();
+});
