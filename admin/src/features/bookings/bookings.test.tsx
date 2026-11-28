@@ -84,6 +84,28 @@ it('booking detail shows the payment breakdown, and cancelling needs a reason', 
   expect(screen.queryByRole('button', { name: 'Cancel booking' })).not.toBeInTheDocument()
 })
 
+it('booking detail shows the quantity, add-ons, answers, review and a pending reschedule', async () => {
+  db.bookings = [booking({
+    status: 'confirmed', quantity: 40, quantity_unit: 'person',
+    answers: [{ key: 'occasion', label: 'Occasion', value: 'Haldi', unit: null }, { key: 'hands', label: 'Both hands', value: true, unit: null }],
+    addons: [{ name: 'Glitter', unit_price_paise: 20000, per_person: true, guests: 5, line_paise: 100000 }],
+    review: { id: 'r-1', rating: 4, status: 'published' },
+    reschedule: { start_at: '2026-10-22T05:30:00Z', end_at: '2026-10-22T08:30:00Z', expires_at: '2026-10-19T05:30:00Z', requested_at: '2026-10-18T05:30:00Z' },
+  })]
+  renderSignedIn('/bookings/b-1')
+  expect(await screen.findByRole('heading', { name: 'BK-7F3K2Q' })).toBeInTheDocument()
+  expect(screen.getByText('40 people')).toBeInTheDocument()
+  expect(screen.getByText('4/5 · Published')).toBeInTheDocument()
+  const answers = screen.getByRole('region', { name: 'Customer’s answers' })
+  expect(within(answers).getByText('Haldi')).toBeInTheDocument()
+  expect(within(answers).getByText('Yes')).toBeInTheDocument()
+  const addon = within(screen.getByRole('region', { name: 'Add-ons' })).getByRole('row', { name: /Glitter/ })
+  expect(addon).toHaveTextContent('₹200 / person')
+  expect(addon).toHaveTextContent('5')
+  expect(addon).toHaveTextContent('₹1,000')
+  expect(screen.getByRole('status')).toHaveTextContent(/Reschedule requested: Thu, 22 Oct, 11:00 am/i)
+})
+
 it('shows an error state when bookings fails to load', async () => {
   db.overrides['/admin/bookings'] = () => json(500, { code: 'server_error', message: 'Database unavailable' })
   renderSignedIn('/bookings')

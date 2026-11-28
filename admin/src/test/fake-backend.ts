@@ -58,7 +58,8 @@ export function customService(overrides: Partial<CustomServiceItem> = {}): Custo
 export function booking(overrides: Partial<AdminBooking> = {}): AdminBooking {
   return {
     id: 'b-1', code: 'BK-7F3K2Q', status: 'requested', start_at: '2026-10-20T05:30:00Z', end_at: '2026-10-20T08:30:00Z',
-    address: '12 Residency Road, Bangalore', note: 'Gate code 4512', service_name: 'Bridal Classic', duration_minutes: 180,
+    address: '12 Residency Road, Bangalore', note: 'Gate code 4512', service_id: 's-1', service_name: 'Bridal Classic', duration_minutes: 180,
+    quantity: 1, quantity_unit: null, answers: [], addons: [], review: null, reschedule: null, reschedule_declined_reason: null,
     artist: { id: 'a-1', business_name: 'Ayesha Mehendi Art', photo_url: null, city: 'Bangalore' },
     customer: { id: 'u-9', first_name: 'Priya', last_name: 'Rao', phone: '+919845022222' },
     subtotal_paise: 550000, platform_fee_paise: 9900, total_paise: 559900, deposit_paise: 168000, balance_paise: 391900,

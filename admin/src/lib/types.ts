@@ -206,6 +206,31 @@ export type CustomServicePage = Page<CustomServiceItem>
 /** requested → confirmed → completed; a request can also be declined, expire unanswered, or be cancelled. */
 export type BookingStatus = 'requested' | 'confirmed' | 'completed' | 'cancelled' | 'declined' | 'expired'
 
+/** One add-on on a booking; line_paise (unit price x guests) is already in subtotal_paise. */
+export interface BookingAddon {
+  name: string
+  unit_price_paise: number
+  per_person: boolean
+  guests: number
+  line_paise: number
+}
+
+/** One answered booking field, with its label as it read when answered (backend app/catalog/fields.py FieldAnswer). */
+export interface FieldAnswer {
+  key: string
+  label: string
+  value: string | boolean | number | string[]
+  unit: string | null
+}
+
+/** The customer's pending ask to move a booking; the booking keeps its own times until the artist accepts. */
+export interface BookingReschedule {
+  start_at: string
+  end_at: string
+  expires_at: string
+  requested_at: string
+}
+
 /** BookingOut: money is integer paise, copied onto the booking when it was requested. */
 export interface Booking {
   id: string
@@ -215,8 +240,13 @@ export interface Booking {
   end_at: string
   address: string
   note: string | null
+  service_id: string | null // null once the artist deleted that service
   service_name: string
   duration_minutes: number
+  quantity: number // units for a per-unit service, else 1
+  quantity_unit: QuantityUnit | null // what `quantity` counts, for a per-unit service
+  answers: FieldAnswer[] // the customer's answers to the booking fields
+  addons: BookingAddon[]
   artist: { id: string; business_name: string; photo_url: string | null; city: string }
   customer: { id: string; first_name: string | null; last_name: string | null }
   subtotal_paise: number
@@ -236,6 +266,9 @@ export interface Booking {
   responded_at: string | null // accepted or declined
   cancelled_at: string | null
   completed_at: string | null
+  review: { id: string; rating: number; status: ReviewModerationStatus } | null
+  reschedule: BookingReschedule | null // the customer's pending ask to move it
+  reschedule_declined_reason: string | null // the artist's reason for declining the last ask
 }
 
 /** AdminBookingOut: BookingOut plus the customer's phone. */

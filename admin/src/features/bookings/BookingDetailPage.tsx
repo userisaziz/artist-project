@@ -12,8 +12,11 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { RejectReasonDialog } from '@/components/RejectReasonDialog'
 import { ApiError } from '@/lib/api'
 import { toastError } from '@/lib/notify'
-import { duration, istDateTime, istTimeOnly, rupees } from '@/lib/format'
+import { duration, istDateTime, istTimeOnly, quantityOf, rupees } from '@/lib/format'
 import type { AdminBooking } from '@/lib/types'
+import { BookingAddons } from './BookingAddons'
+import { BookingAnswers } from './BookingAnswers'
+import { RescheduleBanner } from './RescheduleBanner'
 import { BookingTimeline } from './BookingTimeline'
 import { useBooking, useCancelBooking } from './queries'
 import { BookingStatusPill } from './BookingStatusPill'
@@ -55,11 +58,13 @@ export function BookingDetailPage() {
     ['Customer phone', b.customer.phone],
     ['Artist', <Link key="artist" to={artistPath(b.artist.id)} className="hover:text-primary">{b.artist.business_name}</Link>],
     ['Service', b.service_name],
+    ...(b.quantity_unit ? [['Quantity', quantityOf(b.quantity, b.quantity_unit)] as [string, ReactNode]] : []),
     ['Duration', duration(b.duration_minutes)],
     ['When (IST)', `${istDateTime(b.start_at)} – ${istTimeOnly(b.end_at)}`],
     ['City', b.artist.city],
     ['Address', b.address],
     ['Note', b.note ?? '—'],
+    ['Review', b.review ? `${b.review.rating}/5 · ${REVIEW_STATUS_LABEL[b.review.status]}` : '—'],
   ]
 
   return (
@@ -88,6 +93,7 @@ export function BookingDetailPage() {
       </Panel>
 
       <ReasonBanner booking={b} />
+      <RescheduleBanner booking={b} />
 
       <Tabs defaultValue="details" className="gap-4">
         <TabsList variant="line" className="h-auto w-full justify-start gap-1 rounded-none border-b border-line p-0">
@@ -96,7 +102,7 @@ export function BookingDetailPage() {
         </TabsList>
         <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
           <div>
-            <TabsContent value="details">
+            <TabsContent value="details" className="flex flex-col gap-4">
               <Panel className="px-5 py-[18px]">
                 <h2 className="mb-3.5 text-sm font-bold">Details</h2>
                 <dl className="grid grid-cols-3 gap-x-5 gap-y-4">
@@ -108,6 +114,8 @@ export function BookingDetailPage() {
                   ))}
                 </dl>
               </Panel>
+              <BookingAnswers answers={b.answers} />
+              <BookingAddons addons={b.addons} />
             </TabsContent>
             <TabsContent value="payment"><PaymentCard booking={b} /></TabsContent>
           </div>
@@ -133,6 +141,10 @@ export function BookingDetailPage() {
       />
     </div>
   )
+}
+
+const REVIEW_STATUS_LABEL: Record<NonNullable<AdminBooking['review']>['status'], string> = {
+  published: 'Published', flagged: 'Flagged', hidden: 'Hidden', removed: 'Removed',
 }
 
 /** Why it ended, when someone gave a reason. */
