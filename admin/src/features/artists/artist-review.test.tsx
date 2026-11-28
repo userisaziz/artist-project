@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event'
 import App from '@/App'
 import { createQueryClient } from '@/lib/query-client'
-import { KYC, artist, calls, category, db, installFakeBackend, json, photo } from '@/test/fake-backend'
+import { KYC, PACKAGE, artist, calls, category, db, installFakeBackend, json, photo } from '@/test/fake-backend'
 import { renderSignedIn } from '@/test/render-app'
 
 beforeEach(() => {
@@ -136,9 +136,9 @@ it('the review page shows Category › Subcategory and marks custom and pending 
   db.artist = artist({
     status: 'approved',
     services: [
-      { id: 's-1', category_id: 2, subcategory_id: 2, template_id: 100, name: 'Bridal Classic', price_paise: 550000, duration_minutes: 180, description: null, status: 'approved', rejection_reason: null },
-      { id: 's-2', category_id: 2, subcategory_id: 2, template_id: null, name: 'Glitter mehendi', price_paise: 150000, duration_minutes: 60, description: null, status: 'pending', rejection_reason: null },
-      { id: 's-3', category_id: 1, subcategory_id: 1, template_id: null, name: 'Old custom', price_paise: 100000, duration_minutes: 30, description: null, status: 'approved', rejection_reason: null },
+      { id: 's-1', category_id: 2, subcategory_id: 2, template_id: 100, name: 'Bridal Classic', price_paise: 550000, duration_minutes: 180, ...PACKAGE, description: null, status: 'approved', rejection_reason: null },
+      { id: 's-2', category_id: 2, subcategory_id: 2, template_id: null, name: 'Glitter mehendi', price_paise: 150000, duration_minutes: 60, ...PACKAGE, description: null, status: 'pending', rejection_reason: null },
+      { id: 's-3', category_id: 1, subcategory_id: 1, template_id: null, name: 'Old custom', price_paise: 100000, duration_minutes: 30, ...PACKAGE, description: null, status: 'approved', rejection_reason: null },
     ],
   })
   const user = userEvent.setup()

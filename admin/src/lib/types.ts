@@ -42,6 +42,8 @@ export interface AdminCategory {
 
 /** appointment: booked into a time slot. made_to_order: made and handed over later, so customers ask for a quote. */
 export type Fulfilment = 'appointment' | 'made_to_order'
+/** package: one price for the whole service. per_unit: the price is per QuantityUnit, times the quantity booked. */
+export type PricingUnit = 'package' | 'per_unit'
 /** What a per-unit service is counted in: "₹300 per piece". */
 export type QuantityUnit = 'person' | 'piece' | 'box' | 'card' | 'hour' | 'set'
 /** listing: the artist states it when offering the service. booking: the customer answers it when booking. */
@@ -107,6 +109,10 @@ export interface Service {
   name: string
   price_paise: number
   duration_minutes: number
+  /** package: the price is the whole service. per_unit: the price is per `quantity_unit`, from `min_quantity`. */
+  pricing_unit: PricingUnit
+  quantity_unit: QuantityUnit | null
+  min_quantity: number
   description: string | null
   status: ServiceStatus
   rejection_reason: string | null

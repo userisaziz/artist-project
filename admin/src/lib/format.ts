@@ -1,3 +1,5 @@
+import type { QuantityUnit, Service } from './types'
+
 const inr = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 })
 const when = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })
 
@@ -35,3 +37,17 @@ const monthOfYear = new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata',
 
 /** "Oct 2026", in IST. */
 export const monthYear = (iso: string) => monthOfYear.format(new Date(iso))
+
+const UNIT_NAME: Record<QuantityUnit, string> = { person: 'person', piece: 'piece', box: 'box', card: 'card', hour: 'hour', set: 'set' }
+const UNIT_PLURAL: Record<QuantityUnit, string> = { person: 'people', piece: 'pieces', box: 'boxes', card: 'cards', hour: 'hours', set: 'sets' }
+
+/** "10 pieces", "1 person": a quantity in its unit (no unit: just the number). */
+export const quantityOf = (quantity: number, unit: QuantityUnit | null) =>
+  unit ? `${quantity} ${quantity === 1 ? UNIT_NAME[unit] : UNIT_PLURAL[unit]}` : String(quantity)
+
+/** A service's price as priced: "₹5,500" for a package, "₹500 / piece · min 10" per unit (the minimum only above 1). */
+export function servicePrice(s: Pick<Service, 'price_paise' | 'pricing_unit' | 'quantity_unit' | 'min_quantity'>): string {
+  if (s.pricing_unit !== 'per_unit') return rupees(s.price_paise)
+  const per = ` / ${s.quantity_unit ? UNIT_NAME[s.quantity_unit] : 'unit'}`
+  return `${rupees(s.price_paise)}${per}${s.min_quantity > 1 ? ` · min ${s.min_quantity}` : ''}`
+}

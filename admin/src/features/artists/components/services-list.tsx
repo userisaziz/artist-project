@@ -1,5 +1,5 @@
 import { Badge } from '@/components/ui/badge'
-import { duration, rupees } from '@/lib/format'
+import { duration, servicePrice } from '@/lib/format'
 import type { Service, ServiceStatus } from '@/lib/types'
 
 const SERVICE_STATUS: Record<Exclude<ServiceStatus, 'approved'>, { label: string; tone: 'warning' | 'danger' }> = {
@@ -33,7 +33,7 @@ export function ServicesList({ services, placeOf }: { services: Service[]; place
             </td>
             <td className="px-3 py-[11px]">{placeOf(s.subcategory_id)}</td>
             <td className="px-3 py-[11px]">{duration(s.duration_minutes)}</td>
-            <td className="px-3 py-[11px] text-right font-semibold tabular-nums">{rupees(s.price_paise)}</td>
+            <td className="px-3 py-[11px] text-right font-semibold tabular-nums">{servicePrice(s)}</td>
           </tr>
         ))}
       </tbody>
