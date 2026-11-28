@@ -8,7 +8,7 @@ import { artistProfileFixture, templateServiceFixture } from '../../mocks/artist
 import { userFixture } from '../../mocks/auth/auth';
 import MyServices from '../../../app/artist/services';
 
-jest.mock('expo-router', () => ({ useRouter: () => ({ back: jest.fn() }) }));
+jest.mock('expo-router', () => ({ usePathname: () => '/', useRouter: () => ({ back: jest.fn() }) }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
 jest.mock('../../context/auth/auth-provider', () => ({
   useAuth: () => ({ user: jest.requireActual('../../mocks/auth/auth').userFixture }),
