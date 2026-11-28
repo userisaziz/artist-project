@@ -8,7 +8,7 @@ import { useTheme } from '../../core/theme/theme-provider';
 import { useArtistProfile, useSaveLocation } from '../../hooks/artist-onboarding/artist-onboarding';
 import { useAreas, useNearestArea } from '../../hooks/catalog/catalog';
 import { errorMessage } from '../../core/api/error-message';
-import { currentPosition, locationErrorMessage, placeAt } from '../../core/location/location';
+import { LocationError, currentPosition, locationErrorMessage, openLocationSettings, placeAt } from '../../core/location/location';
 import type { Coordinates } from '../../core/location/location';
 import type { Area } from '../../types/catalog/catalog';
 import { AreaField } from './AreaField';
@@ -50,6 +50,8 @@ export function LocationForm({ step, eyebrow, saveLabel, onBack, onSaved }: Loca
   const [pincode, setPincode] = useState(saved?.pincode ?? '');
   const [addressLine, setAddressLine] = useState(saved?.address_line ?? '');
   const [error, setError] = useState<string | null>(null);
+  // Permission refused for good: only the phone's Settings can turn it back on, so offer the way there (as Home does).
+  const [blocked, setBlocked] = useState(false);
 
   const freshPin = pin !== savedPin ? pin : null; // only a newly confirmed pin looks up its area
   const nearest = useNearestArea(freshPin);
@@ -61,6 +63,7 @@ export function LocationForm({ step, eyebrow, saveLabel, onBack, onSaved }: Loca
 
   const detect = async () => {
     setError(null);
+    setBlocked(false);
     setGps('busy');
     try {
       const position = await currentPosition();
@@ -69,6 +72,7 @@ export function LocationForm({ step, eyebrow, saveLabel, onBack, onSaved }: Loca
     } catch (e) {
       setGps(pin ? 'set' : 'idle');
       setError(locationErrorMessage(e));
+      setBlocked(e instanceof LocationError && e.reason === 'blocked');
     }
   };
   /** The map without asking for GPS: from the pin, else the chosen area, else the phone (only if already allowed). */
@@ -168,6 +172,11 @@ export function LocationForm({ step, eyebrow, saveLabel, onBack, onSaved }: Loca
       </View>
 
       {error ? <AppText variant="caption" style={{ color: theme.colors.error, marginTop: theme.spacing.md }}>{error}</AppText> : null}
+      {error && blocked ? (
+        <View style={{ alignItems: 'flex-start', marginTop: theme.spacing.sm }}>
+          <AppButton label="Open Settings" variant="secondary" onPress={() => { void openLocationSettings(); }} />
+        </View>
+      ) : null}
       <PinConfirmSheet start={confirming} zoom={mapZoom} onConfirm={(c) => { void confirm(c); }} onClose={cancelMap} />
     </FormScreen>
   );

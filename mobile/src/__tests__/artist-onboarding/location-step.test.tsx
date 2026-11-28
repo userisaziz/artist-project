@@ -17,10 +17,12 @@ jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush, dismissTo:
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
 const mockPosition = jest.fn();
 const mockPlaceAt = jest.fn();
+const mockOpenSettings = jest.fn();
 jest.mock('../../core/location/location', () => ({
   ...jest.requireActual('../../core/location/location'),
   currentPosition: (options: unknown) => mockPosition(options),
   placeAt: (coords: unknown) => mockPlaceAt(coords),
+  openLocationSettings: () => mockOpenSettings(),
 }));
 // Native maps can't render under jest; the sheet confirms wherever the map opened, and the mock records where that was.
 const mockPinMap = jest.fn();
@@ -202,4 +204,21 @@ it('the area sheet says the list is loading, and only says "No areas" once it ca
 
   await act(async () => { answer([]); });
   expect(await screen.findByText('No areas listed for this city yet.')).toBeTruthy();
+});
+
+it('a permission refused for good offers Open Settings; a plain refusal does not', async () => {
+  const { LocationError } = jest.requireActual('../../core/location/location');
+  serve(saved);
+  await wrap(<LocationStep />);
+
+  mockPosition.mockRejectedValueOnce(new LocationError('denied'));
+  await fireEvent.press(screen.getByRole('button', { name: 'Use my current location' }));
+  expect(await screen.findByText(/Allow location access in Settings/)).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Open Settings' })).toBeNull();
+
+  mockPosition.mockRejectedValueOnce(new LocationError('blocked'));
+  await fireEvent.press(screen.getByRole('button', { name: 'Use my current location' }));
+  expect(await screen.findByText(/Location access is off for this app/)).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: 'Open Settings' }));
+  expect(mockOpenSettings).toHaveBeenCalled();
 });
