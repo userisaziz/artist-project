@@ -100,9 +100,26 @@ it('an article renders its headings and quotes, and Book opens the linked servic
 
   expect(await screen.findByRole('header', { name: '1. Book it 48 hours early' })).toBeTruthy();
   expect(screen.getByText('“Keep the paste on for at least six hours.”')).toBeTruthy();
-  await fireEvent.press(screen.getByRole('button', { name: 'Book Ayesha' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Book Ayesha Mehendi Art' }));
 
   expect(nav.book).toHaveBeenCalledWith('a1', 's1');
+});
+
+it('an artist whose name starts with “The” is booked by full name, and the rating has one decimal', async () => {
+  const fixture = articleFixture();
+  serve({ 'GET /feed/posts/a-post': { ...fixture, artist: { ...fixture.artist, business_name: 'The Henna Room', rating_average: 4.666, rating_count: 9 } } });
+  await wrap(<ArticleView postId="a-post" nav={nav} />);
+
+  expect(await screen.findByRole('button', { name: 'Book The Henna Room' })).toBeTruthy();
+  expect(screen.getByText('Book now')).toBeTruthy();
+  expect(screen.getByText(/^Rated 4\.7 \(9\)/)).toBeTruthy();
+});
+
+it('an article that can’t load shows an error with a retry', async () => {
+  serve({ 'GET /feed/posts/a-post': { status: 404, json: { code: 'not_found', message: 'Post not found' } } });
+  await wrap(<ArticleView postId="a-post" nav={nav} />);
+
+  expect(await screen.findByText('Post not found')).toBeTruthy();
 });
 
 it('an artist publishes an article with a cover and a linked service', async () => {

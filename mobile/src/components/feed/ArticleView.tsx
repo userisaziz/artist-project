@@ -22,7 +22,7 @@ import { Icon } from '../common/Icon';
 const HERO_HEIGHT = 260;
 
 /** Prototype Article: hero, "Guide · 6 min read", title, author with Follow, the body, a "Written by" card,
- *  and a footer with likes and "Book <artist>" (the linked service, or the storefront). Photo posts opened
+ *  and a footer with likes and "Book now" (the linked service, or the storefront). Photo posts opened
  *  from a link render as the photos with their caption. */
 export function ArticleView({ postId, nav }: { postId: string; nav: FeedNavigation }) {
   const theme = useTheme();
@@ -41,9 +41,8 @@ export function ArticleView({ postId, nav }: { postId: string; nav: FeedNavigati
     );
   }
   const { artist, service } = p;
-  const firstName = artist.business_name.split(' ')[0];
   const book = () => (service ? nav.book(artist.id, service.id) : nav.openArtist(artist.id));
-  const rating = artist.rating_average ? `Rated ${artist.rating_average} (${artist.rating_count}) · ${artist.city}` : artist.city;
+  const rating = artist.rating_average ? `Rated ${artist.rating_average.toFixed(1)} (${artist.rating_count}) · ${artist.city}` : artist.city;
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
@@ -78,7 +77,8 @@ export function ArticleView({ postId, nav }: { postId: string; nav: FeedNavigati
         <LikeButton post={p} />
         <ReportPostButton postId={p.id} />
         <View style={{ flex: 1 }}>
-          <AppButton label={`Book ${firstName}`} onPress={book} />
+          {/* "Book now", not the first word of the name: "The Henna Room" made it "Book The". */}
+          <AppButton label="Book now" accessibilityLabel={`Book ${artist.business_name}`} onPress={book} />
         </View>
       </View>
     </View>
