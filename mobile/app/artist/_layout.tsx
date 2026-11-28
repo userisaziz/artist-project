@@ -21,10 +21,18 @@ export default function ArtistLayout() {
   // is in, so the list is fetched here rather than when the form opens.
   usePrefetchAreas(profile.data?.city ?? null);
   const [editing, setEditing] = useState(false);
+  const [returnTo, setReturnTo] = useState<string | null>(null);
   const status = profile.data?.status;
-  // Reset during render (no effect): editing lasts while rejected, or while a reopened profile is a draft.
+  // Reset during render (no effect): editing lasts while rejected or approved (not yet saved), or while a reopened
+  // profile is a draft.
   if (editing && status !== 'rejected' && status !== 'draft' && status !== 'approved') setEditing(false);
-  const flow = useMemo(() => ({ editing, startEditing: () => setEditing(true) }), [editing]);
+  const flow = useMemo(() => ({
+    editing,
+    returnTo,
+    startEditing: () => { setReturnTo(null); setEditing(true); },
+    // A still-approved profile goes back to Me, where Edit profile was pressed; a rejection back to In review.
+    cancelEditing: () => { setReturnTo(status === 'approved' ? '/artist/me' : null); setEditing(false); },
+  }), [editing, returnTo, status]);
 
   if (profile.isPending) return <View style={{ flex: 1, backgroundColor: theme.colors.canvas }} />;
   if (profile.isError && profile.data === undefined) { // a failed background refetch keeps the cached profile and the mounted stack

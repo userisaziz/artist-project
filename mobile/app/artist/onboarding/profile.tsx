@@ -13,7 +13,7 @@ import { CityField } from '../../../src/components/artist-onboarding/CityField';
 import { ProfileDetailsFields } from '../../../src/components/artist-onboarding/ProfileDetailsFields';
 import { parseExperience } from '../../../src/utils/artist-onboarding/profile-details';
 import { useTheme } from '../../../src/core/theme/theme-provider';
-import { useArtistProfile, useSaveProfile, useUploadPhoto } from '../../../src/hooks/artist-onboarding/artist-onboarding';
+import { useArtistProfile, useReopenProfile, useSaveProfile, useUploadPhoto } from '../../../src/hooks/artist-onboarding/artist-onboarding';
 import { useCategories, useCities } from '../../../src/hooks/catalog/catalog';
 import { useArtistFlow } from '../../../src/context/artist-onboarding/flow-context';
 import { pickImages } from '../../../src/api/artist-onboarding/upload';
@@ -37,8 +37,9 @@ export default function ProfileStep() {
   const theme = useTheme();
   const router = useRouter();
   const { data: saved } = useArtistProfile();
-  const { editing } = useArtistFlow();
+  const { editing, cancelEditing } = useArtistFlow();
   const saveProfile = useSaveProfile();
+  const reopen = useReopenProfile();
   const uploadPhoto = useUploadPhoto();
   const categories = useCategories();
   const cities = useCities();
@@ -76,6 +77,8 @@ export default function ProfileStep() {
     if (!years.ok) { setError(years.error); return; }
     setError(null);
     try {
+      // Editing a live profile: it only leaves the directory now, on the first save, so Cancel up to here kept it live.
+      if (saved?.status === 'approved') await reopen.mutateAsync();
       await saveProfile.mutateAsync({
         business_name: name.trim(), city, category_ids: picked, photo_key: photoKey,
         experience_years: years.value, languages,
@@ -86,15 +89,28 @@ export default function ProfileStep() {
     }
   };
 
+  // Editing an approved or rejected profile starts here with no Intro behind it. Until the first save its status is
+  // untouched, so Cancel returns to Me (still live) or In review; once reopened as a draft there is nothing to go back to.
+  const cancellable = editing && (saved?.status === 'approved' || saved?.status === 'rejected');
+  const saving = reopen.isPending || saveProfile.isPending;
   return (
     <FormScreen
-      // Editing a rejection starts here, so there is no Intro behind it.
-      onBack={editing ? undefined : () => router.dismissTo('/artist/onboarding/intro')}
+      onBack={cancellable ? cancelEditing : editing ? undefined : () => router.dismissTo('/artist/onboarding/intro')}
       step={1}
       steps={4}
-      footer={<AppButton label="Continue" onPress={() => { void save(); }} loading={saveProfile.isPending} disabled={!ready} />}
+      footer={(
+        <View style={{ gap: theme.spacing.sm }}>
+          <AppButton label="Continue" onPress={() => { void save(); }} loading={saving} disabled={!ready} />
+          {cancellable ? <AppButton label="Cancel" variant="secondary" onPress={cancelEditing} disabled={saving} /> : null}
+        </View>
+      )}
     >
       <FormHeading eyebrow="STEP 1 · PROFILE" title="Tell clients" accent="who you are" />
+      {cancellable && saved?.status === 'approved' ? (
+        <AppText variant="caption" style={{ color: theme.colors.textMuted, marginTop: theme.spacing.sm }}>
+          Your profile stays live until you continue.
+        </AppText>
+      ) : null}
       <PressableFeedback
         accessibilityRole="button"
         accessibilityLabel={photoKey ? 'Change profile photo' : 'Add profile photo'}

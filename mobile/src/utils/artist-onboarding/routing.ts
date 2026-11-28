@@ -7,8 +7,10 @@ export const MAX_PHOTOS = 30; // backend artist_service.MAX_PHOTOS
 
 export function artistStage(profile: ArtistProfile | null, editing: boolean): ArtistStage {
   if (!profile || profile.status === 'draft') return 'onboarding';
+  // Editing an approved or rejected profile walks the onboarding steps; until the first save the status is untouched,
+  // so cancelling puts the artist straight back.
+  if ((profile.status === 'approved' || profile.status === 'rejected') && editing) return 'onboarding';
   if (profile.status === 'approved') return 'live';
-  if (profile.status === 'rejected' && editing) return 'onboarding';
   return 'review'; // pending, suspended by an admin, or rejected until they press "Edit and resubmit"
 }
 

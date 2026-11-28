@@ -11,7 +11,7 @@ jest.mock('../../api/artist-onboarding/upload', () => ({ pickImages: (...args: u
 jest.mock('expo-image', () => ({ Image: require('react-native').View }));
 jest.mock('expo-router', () => ({ useRouter: () => ({ push: jest.fn(), dismissTo: jest.fn() }) }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
-jest.mock('../../context/artist-onboarding/flow-context', () => ({ useArtistFlow: () => ({ editing: false }) }));
+jest.mock('../../context/artist-onboarding/flow-context', () => ({ useArtistFlow: () => ({ editing: false, cancelEditing: jest.fn() }) }));
 jest.mock('../../hooks/catalog/catalog', () => ({
   useCategories: () => ({ data: [{ id: 1, name: 'Bridal' }], isError: false }),
   useCities: () => ({ data: ['Mumbai'], isError: false }),
@@ -20,6 +20,7 @@ jest.mock('../../hooks/catalog/catalog', () => ({
 jest.mock('../../hooks/artist-onboarding/artist-onboarding', () => ({
   useArtistProfile: () => ({ data: undefined }),
   useSaveProfile: () => ({ isPending: false, mutateAsync: mockSave }),
+  useReopenProfile: () => ({ isPending: false, mutateAsync: jest.fn() }),
   useUploadPhoto: () => ({ isPending: false, mutateAsync: jest.fn() }),
 }));
 

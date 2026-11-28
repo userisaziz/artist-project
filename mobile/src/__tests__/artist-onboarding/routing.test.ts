@@ -16,6 +16,7 @@ it('stage follows the review status; a rejection waits on In review until the ar
   expect(artistStage(profile({ status: 'rejected' }), false)).toBe('review');
   expect(artistStage(profile({ status: 'rejected' }), true)).toBe('onboarding');
   expect(artistStage(profile({ status: 'approved' }), false)).toBe('live');
+  expect(artistStage(profile({ status: 'approved' }), true)).toBe('onboarding'); // Edit profile, before the first save
 });
 
 it('a draft resumes at the first step the server has no data for; services and photos are optional', () => {
