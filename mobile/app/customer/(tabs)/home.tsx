@@ -23,6 +23,7 @@ import { CategoryIconRow } from '../../../src/components/directory/CategoryIconR
 import { ArtistTile } from '../../../src/components/directory/ArtistTile';
 import { HomeTopRated } from '../../../src/components/directory/HomeTopRated';
 import { MessagesButton } from '../../../src/components/chat/MessagesButton';
+import { NotificationBell } from '../../../src/components/notifications/NotificationBell';
 import { useUnreadChatCount } from '../../../src/hooks/chat/chat';
 import { liveSlides } from '../../../src/utils/directory/home-hero';
 import { MotionEntrance } from '../../../src/components/common/MotionEntrance';
@@ -105,6 +106,7 @@ export default function CustomerHome() {
             <Icon name="chevron-down" size={14} color={theme.colors.brand} />
           </PressableFeedback>
         </View>
+        <NotificationBell onPress={() => router.push('/customer/notifications')} />
         <MessagesButton unread={unreadChats} size={40} onPress={() => router.push('/customer/messages')} />
         <PressableFeedback accessibilityRole="button" accessibilityLabel="Your profile" onPress={() => router.navigate('/customer/profile')}>
           <Avatar uri={user?.avatar_url ?? null} name={fullName || 'You'} size={40} />

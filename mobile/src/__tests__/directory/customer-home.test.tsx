@@ -47,7 +47,7 @@ const sent: string[] = [];
 const paths: string[] = [];
 let client: QueryClient;
 const wrap = (ui: ReactElement) => render(<QueryClientProvider client={client}><ThemeProvider><CityProvider>{ui}</CityProvider></ThemeProvider></QueryClientProvider>);
-function serve({ artistsStatus = 200, artists = ARTISTS, categoriesStatus = 200, unread = 0 } = {}) {
+function serve({ artistsStatus = 200, artists = ARTISTS, categoriesStatus = 200, unread = 0, notices = 0 } = {}) {
   send.mockImplementation(async (req: TransportRequest) => {
     const key = `${req.method} ${req.path.split('?')[0]}`;
     sent.push(key);
@@ -61,7 +61,7 @@ function serve({ artistsStatus = 200, artists = ARTISTS, categoriesStatus = 200,
         : { status: artistsStatus, json: { detail: 'Server error' } },
       'GET /conversations': { status: 200, json: { items: unread ? [{ id: 'c1', unread_count: unread }] : [], next_cursor: null } },
       'GET /saved/ids': { status: 200, json: { posts: [], artists: [], products: [] } },
-      'GET /notifications/unread-count': { status: 200, json: { count: 0 } },
+      'GET /notifications/unread-count': { status: 200, json: { count: notices } },
       'GET /areas/nearest': { status: 200, json: { id: 7, city: 'Bangalore', name: 'BTM Layout', latitude: 12.9166, longitude: 77.6101 } },
       'GET /areas/search': { status: 200, json: [BTM_RESULT] },
     };
@@ -94,6 +94,14 @@ it('shows services, nearby artists and top rated artists, best rated first', asy
   const names = within(topRated).getAllByText(/Kavya Hair Atelier|Ayesha Mehendi Art|Fresh Studio/).map((n) => n.props.children);
   expect(names).toEqual(['Kavya Hair Atelier', 'Ayesha Mehendi Art']); // unrated artists are left out
   expect(paths.some((p) => p.startsWith('/artists') && p.includes('sort=rating') && p.includes('limit=3'))).toBe(true);
+});
+
+it('the bell shows unread notifications and opens them', async () => {
+  serve({ notices: 3 });
+  await wrap(<CustomerHome />);
+
+  await fireEvent.press(await screen.findByRole('button', { name: 'Notifications, 3 unread' }));
+  expect(mockPush).toHaveBeenCalledWith('/customer/notifications');
 });
 
 it('saves an artist from its tile', async () => {
