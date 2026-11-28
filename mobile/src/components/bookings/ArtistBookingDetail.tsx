@@ -17,7 +17,9 @@ import { useArtistBookingActions } from '../../hooks/bookings/artist-booking-act
 import { useNow } from '../../hooks/common/use-now';
 import { STATUS_PILL, customerName } from '../../utils/bookings/status';
 import { formatWhen } from '../../utils/common/time';
-import { formatMaybePrice } from '../../utils/common/format';
+import { formatMaybePrice, formatPrice } from '../../utils/common/format';
+import { openDirections } from '../../utils/common/maps';
+import { amountToCollect } from '../../utils/bookings/pricing';
 import type { Booking } from '../../types/bookings/bookings';
 import { AddonLines } from './AddonLines';
 import { AnswerList } from '../catalog/AnswerList';
@@ -81,7 +83,12 @@ export function ArtistBookingDetail({ bookingId, onMessage, isOpeningChat }: Art
             <InfoRow label="When" value={formatWhen(b.start_at)} />
             <InfoRow label="Where" value={b.address} />
             <AddonLines lines={b.addons} />
+          </Card>
+          <Card>
+            <InfoRow label="Booking total" value={formatPrice(b.total_paise)} />
+            {b.commission_paise !== null ? <InfoRow label="Platform commission" value={`− ${formatPrice(b.commission_paise)}`} /> : null}
             <InfoRow label="You earn" value={formatMaybePrice(b.artist_earning_paise)} strong tint={theme.colors.brand} />
+            {b.status === 'confirmed' ? <InfoRow label="Collect from the customer" value={formatPrice(amountToCollect(b))} strong /> : null}
           </Card>
           {b.answers.length ? <Card><AnswerList title="From the customer" answers={b.answers} /></Card> : null}
           {b.note ? (
@@ -93,6 +100,7 @@ export function ArtistBookingDetail({ bookingId, onMessage, isOpeningChat }: Art
           {reason ? <AppText variant="body" style={{ color: theme.colors.textSecondary }}>{`Reason: ${reason}`}</AppText> : null}
           {b.reschedule ? <MoveRequest booking={b} busy={busy} onAnswer={(action) => { void run(b.id, action); }} /> : null}
           <AppButton label="Message customer" variant="secondary" loading={isOpeningChat} onPress={onMessage} />
+          {b.status === 'confirmed' ? <AppButton label="Directions" accessibilityLabel={`Directions to ${b.address}`} variant="secondary" onPress={() => { void openDirections(b.address); }} /> : null}
           {b.status === 'confirmed' ? (
             <AppButton
               label="Mark completed"

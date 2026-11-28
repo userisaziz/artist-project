@@ -1,11 +1,13 @@
 import type { ReactElement } from 'react';
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { Linking } from 'react-native';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider } from '../../core/theme/theme-provider';
 import { transport } from '../../core/api/client';
 import type { TransportRequest } from '../../core/api/transport';
 import { ArtistBookingDetail } from '../../components/bookings/ArtistBookingDetail';
 import { bookingFixture } from '../../mocks/bookings/bookings';
+import { currentToast, dismissToast } from '../../core/toast/toast';
 
 jest.mock('../../context/auth/auth-provider', () => ({
   useAuth: () => ({ user: jest.requireActual('../../mocks/auth/auth').userFixture }),
@@ -33,7 +35,7 @@ beforeEach(() => {
   client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { retry: false } } });
   send.mockReset();
 });
-afterEach(() => client.clear());
+afterEach(() => { client.clear(); dismissToast(); });
 afterAll(() => send.mockRestore());
 
 it('shows a confirmed booking with what the artist earns; Mark completed waits for the start', async () => {
@@ -49,6 +51,33 @@ it('shows a confirmed booking with what the artist earns; Mark completed waits f
 
   await fireEvent.press(screen.getByRole('button', { name: 'Message customer' }));
   expect(onMessage).toHaveBeenCalled();
+});
+
+it('shows what to collect, the commission and the earning, and opens directions to the address', async () => {
+  const opened = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
+  serve({ [DETAIL]: { status: 200, json: bookingFixture() } });
+  await wrap(<ArtistBookingDetail bookingId="b-1" onMessage={jest.fn()} isOpeningChat={false} />);
+
+  expect(await screen.findByText('Collect from the customer')).toBeTruthy();
+  expect(screen.getAllByText('₹5,500')).toHaveLength(2); // booking total and what to collect
+  expect(screen.getByText('− ₹550')).toBeTruthy();
+  expect(screen.getByText('₹4,950')).toBeTruthy();
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Directions to 12 Residency Rd, Bangalore' }));
+  expect(opened).toHaveBeenCalledWith(expect.stringContaining(encodeURIComponent('12 Residency Rd, Bangalore')));
+  opened.mockRestore();
+});
+
+it('falls back to the browser when no maps app takes the link, and says so when nothing opens', async () => {
+  const opened = jest.spyOn(Linking, 'openURL').mockRejectedValue(new Error('No app can open this link'));
+  serve({ [DETAIL]: { status: 200, json: bookingFixture() } });
+  await wrap(<ArtistBookingDetail bookingId="b-1" onMessage={jest.fn()} isOpeningChat={false} />);
+
+  await fireEvent.press(await screen.findByRole('button', { name: /^Directions to/ }));
+  await waitFor(() => expect(opened).toHaveBeenCalledTimes(2));
+  expect(opened).toHaveBeenLastCalledWith(expect.stringContaining('https://www.google.com/maps/search/'));
+  await waitFor(() => expect(currentToast()).toMatchObject({ tone: 'error', title: 'Couldn’t open maps' }));
+  opened.mockRestore();
 });
 
 it('accepts a request from its page', async () => {

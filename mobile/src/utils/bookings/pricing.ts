@@ -42,6 +42,11 @@ export function priceBreakdown(subtotal: number, depositPercent = DEPOSIT_PERCEN
   };
 }
 
+/** What the artist collects from the customer on the day: the balance once a deposit is paid in the app, else the whole total. */
+export function amountToCollect(b: { total_paise: number; balance_paise: number; deposit_paid_at: string | null }): number {
+  return b.deposit_paid_at ? b.balance_paise : b.total_paise;
+}
+
 /** Hourly IST start times of a day, as ISO instants. */
 export function slotStarts(dateKey: string): string[] {
   const midnight = istDayStart(dateKey);
