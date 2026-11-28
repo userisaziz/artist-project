@@ -67,6 +67,34 @@ it('keeps the confirm button disabled while the decision is in flight, so a doub
   await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
 })
 
+it('holds only the message being decided: the other rows stay workable', async () => {
+  const other: Enquiry = { ...held, id: 'm-2', text: 'Email me', customer: { id: 'u-8', name: 'Kiran Shah' } }
+  db.overrides['/admin/enquiries?status=held&limit=20'] = () => json(200, { items: [held, other], next_cursor: null })
+  let answer: (r: Response) => void = () => {}
+  db.overrides['/admin/enquiries/m-1/hide'] = () => new Promise<Response>((resolve) => { answer = resolve })
+  const user = userEvent.setup()
+  renderSignedIn('/enquiries')
+
+  await user.click(await screen.findByRole('button', { name: 'Hide message from Priya Rao' }, { timeout: 4000 }))
+  await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Hide' }))
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Hide message from Priya Rao', hidden: true })).toBeDisabled())
+  expect(screen.getByRole('button', { name: 'Hide message from Kiran Shah', hidden: true })).toBeEnabled()
+  expect(screen.getByRole('button', { name: 'Allow message from Kiran Shah', hidden: true })).toBeEnabled()
+  answer(json(200, { ...held, status: 'hidden' }))
+  await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
+})
+
+it('says why a decision failed and keeps the dialog for another try', async () => {
+  db.overrides['/admin/enquiries/m-1/allow'] = () => json(409, { code: 'conflict', message: 'Already decided' })
+  const user = userEvent.setup()
+  renderSignedIn('/enquiries')
+
+  await user.click(await screen.findByRole('button', { name: 'Allow message from Priya Rao' }, { timeout: 4000 }))
+  await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Allow and deliver' }))
+  expect(await screen.findByText('Already decided')).toBeInTheDocument()
+  expect(screen.getByRole('alertdialog')).toBeInTheDocument()
+})
+
 it('shows an error when enquiries can’t load', async () => {
   db.overrides['/admin/enquiries?status=held&limit=20'] = () => json(403, { code: 'forbidden', message: 'Admins only' })
   renderSignedIn('/enquiries')

@@ -6,6 +6,8 @@ const PAGE_SIZE = 20
 
 export const enquiryKeys = {
   all: ['admin', 'enquiries'] as const,
+  /** Mutation key, so rows can tell which messages have a decision in flight (usePendingIds). */
+  decide: ['admin', 'enquiries', 'decide'] as const,
   list: (status: EnquiryFilter) => ['admin', 'enquiries', 'list', status] as const,
   summary: ['admin', 'enquiries', 'summary'] as const,
 }
@@ -34,6 +36,7 @@ export function useEnquirySummary() {
 export function useDecideEnquiry() {
   const queryClient = useQueryClient()
   return useMutation({
+    mutationKey: enquiryKeys.decide,
     mutationFn: ({ id, decision }: { id: string; decision: 'allow' | 'hide' }) =>
       api<Enquiry>(`/admin/enquiries/${id}/${decision}`, { method: 'POST' }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: enquiryKeys.all }),

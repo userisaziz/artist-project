@@ -13,7 +13,8 @@ import { ConfirmDialog } from '@/components/confirm-dialog'
 import { Button } from '@/components/ui/button'
 import { toastError } from '@/lib/notify'
 import { EnquiryRow } from './EnquiryRow'
-import { useDecideEnquiry, useEnquiries, useEnquirySummary } from './queries'
+import { usePendingIds } from '@/lib/use-pending-ids'
+import { enquiryKeys, useDecideEnquiry, useEnquiries, useEnquirySummary } from './queries'
 import type { Enquiry, EnquiryFilter } from './types'
 
 const COLUMNS = '2.2fr 1.1fr 1.3fr 1.3fr .8fr 150px'
@@ -41,6 +42,7 @@ export function EnquiriesPage() {
   const summaryQuery = useEnquirySummary()
   const summary = summaryQuery.data
   const decide = useDecideEnquiry()
+  const pendingIds = usePendingIds(enquiryKeys.decide)
   // The held message the admin is deciding on, and which way; the dialog confirms before anything is sent.
   const [deciding, setDeciding] = useState<{ enquiry: Enquiry; decision: 'allow' | 'hide' } | null>(null)
   const rows = list.data?.pages.flatMap((p) => p.items) ?? []
@@ -83,7 +85,7 @@ export function EnquiriesPage() {
         {list.isError && <GridMessage state="error" onRetry={() => { void list.refetch() }}>Couldn’t load enquiries. {list.error.message}</GridMessage>}
         {list.isSuccess && rows.length === 0 && <GridMessage state="empty">{EMPTY[status]}</GridMessage>}
         {rows.map((e) => (
-          <EnquiryRow key={e.id} enquiry={e} columns={COLUMNS} busy={decide.isPending} onAllow={() => setDeciding({ enquiry: e, decision: 'allow' })} onHide={() => setDeciding({ enquiry: e, decision: 'hide' })} />
+          <EnquiryRow key={e.id} enquiry={e} columns={COLUMNS} busy={pendingIds.has(e.id)} onAllow={() => setDeciding({ enquiry: e, decision: 'allow' })} onHide={() => setDeciding({ enquiry: e, decision: 'hide' })} />
         ))}
         {list.isSuccess && rows.length > 0 && (
           <PanelFooter
@@ -101,7 +103,7 @@ export function EnquiriesPage() {
       <ConfirmDialog
         open={deciding?.decision === 'allow'}
         title="Allow this message?"
-        action={{ label: 'Allow and deliver', pending: decide.isPending, onConfirm: () => { if (deciding) void run(deciding.enquiry, 'allow') } }}
+        action={{ label: 'Allow and deliver', pending: !!deciding && pendingIds.has(deciding.enquiry.id), onConfirm: () => { if (deciding) void run(deciding.enquiry, 'allow') } }}
         onClose={() => setDeciding(null)}
       >
         It is delivered as written, so any phone number, email or link in it is released to the other side. This can’t be taken back.
@@ -109,7 +111,7 @@ export function EnquiriesPage() {
       <ConfirmDialog
         open={deciding?.decision === 'hide'}
         title="Hide this message?"
-        action={{ label: 'Hide', pending: decide.isPending, destructive: true, onConfirm: () => { if (deciding) void run(deciding.enquiry, 'hide') } }}
+        action={{ label: 'Hide', pending: !!deciding && pendingIds.has(deciding.enquiry.id), destructive: true, onConfirm: () => { if (deciding) void run(deciding.enquiry, 'hide') } }}
         onClose={() => setDeciding(null)}
       >
         The artist won’t see it. The sender is told contact details aren’t allowed before booking.
