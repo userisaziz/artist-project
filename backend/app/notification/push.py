@@ -92,6 +92,13 @@ class ExpoPushProvider:
                 logger.exception("Could not forget unregistered push tokens")
 
 
+async def drain() -> None:
+    """Wait for in-flight sends. A short-lived process (the maintenance job) calls this before it exits, since
+    ending the event loop would cancel them."""
+    if ExpoPushProvider._tasks:
+        await asyncio.gather(*ExpoPushProvider._tasks, return_exceptions=True)
+
+
 def get_push_provider() -> ConsolePushProvider | ExpoPushProvider:
     s = get_notification_settings()
     if s.push_provider == "expo":

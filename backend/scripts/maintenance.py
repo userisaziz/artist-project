@@ -21,6 +21,7 @@ from app.core.config import get_settings
 from app.core.database import SessionLocal, engine
 from app.core.logging import configure_logging
 from app.core.rate_limit import RateLimitBucket
+from app.notification import push
 from app.requirement.service import RequirementService
 from app.shared.clock import SYSTEM_CLOCK, Clock
 
@@ -66,6 +67,7 @@ async def main() -> None:
         deleted = await prune()
         notices = await send_requirement_notices()
         logger.info("maintenance done", extra={"deleted": deleted, "requirement_notices": notices})
+        await push.drain()  # pushes go out after each commit; let them finish before the loop closes
     finally:
         await engine.dispose()
 

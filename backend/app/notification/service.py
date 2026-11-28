@@ -11,6 +11,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.artist.models import ArtistProfile
+from app.notification import push  # noqa: F401  (registers the after-commit sender for queued pushes)
 from app.notification.constants import BODY_MAX, PENDING_PUSH, TITLE_MAX, Kind
 from app.notification.models import Notification, PushDevice
 from app.shared.enums import UserRole

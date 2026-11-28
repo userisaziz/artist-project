@@ -3,6 +3,9 @@ a registered device, goes out as a push (only after the change is saved). Chat n
 message, not every message."""
 
 import json
+import os
+import subprocess
+import sys
 
 import httpx
 import pytest_asyncio
@@ -234,3 +237,11 @@ async def test_expo_provider_chunks_batches_over_100():
     await ExpoPushProvider("https://push.test", 1, httpx.MockTransport(handler))._send(messages)
 
     assert [len(b) for b in batches] == [100, 100, 50]
+
+
+def test_the_api_and_the_maintenance_job_both_register_the_push_sender():
+    """The after-commit sender lives in app.notification.push; a process that never imports it queues pushes that
+    are never sent. Checked in a fresh interpreter, since this test module imports it itself."""
+    check = "import sys, {m}; assert 'app.notification.push' in sys.modules"
+    for module in ("app.main", "scripts.maintenance"):
+        subprocess.run([sys.executable, "-c", check.format(m=module)], check=True, env=os.environ.copy())  # noqa: S603  (fixed args)
