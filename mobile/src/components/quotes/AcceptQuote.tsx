@@ -24,10 +24,12 @@ interface AcceptQuoteProps {
   /** The customer's saved addresses (supplied by the route). */
   addressBook: AddressBook;
   onAccepted: (bookingId: string) => void;
+  /** The booking's cancellation rule, from the bookings feature (supplied by the route). */
+  cancellationPolicy: string;
 }
 
 /** Accept a quote: pick an open start for its duration, where the artist should come, an optional note, then confirm. */
-export function AcceptQuote({ enquiryId, addressBook, onAccepted }: AcceptQuoteProps) {
+export function AcceptQuote({ enquiryId, addressBook, onAccepted, cancellationPolicy }: AcceptQuoteProps) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const enquiry = useEnquiry(enquiryId);
@@ -96,6 +98,10 @@ export function AcceptQuote({ enquiryId, addressBook, onAccepted }: AcceptQuoteP
           error={addressError}
         />
         <AppTextField label="Note for the artist (optional)" placeholder="Anything they should know" value={note} onChangeText={setNote} maxLength={MAX_NOTE} />
+        <View accessibilityLabel="Booking and cancellation" style={{ gap: theme.spacing.xs, borderRadius: theme.radii.md, backgroundColor: theme.colors.brandSoft, padding: theme.spacing[3] }}>
+          <AppText variant="label" style={{ color: theme.colors.textPrimary }}>{`Confirmed straight away: ${e.artist.business_name} already agreed to this quote.`}</AppText>
+          <AppText variant="caption" style={{ color: theme.colors.textSecondary }}>{cancellationPolicy}</AppText>
+        </View>
       </ScrollView>
       <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: theme.spacing.md, paddingTop: 12, paddingBottom: insets.bottom + 12, backgroundColor: theme.colors.surface, borderTopWidth: 1, borderTopColor: theme.colors.separator, gap: 8 }}>
         <AppText variant="subtitle" style={{ fontSize: 14.5, color: startAt ? theme.colors.textPrimary : theme.colors.textMuted }}>{startAt ? formatWhen(startAt) : 'Pick a time'}</AppText>

@@ -216,6 +216,8 @@ describe('accepting a quote', () => {
     });
     await wrap(<AcceptQuoteScreen />);
 
+    expect(await screen.findByText('Confirmed straight away: Ayesha Mehendi Art already agreed to this quote.')).toBeTruthy();
+    expect(screen.getByText(/^Free cancellation/)).toBeTruthy();
     await fireEvent.press(await screen.findByRole('button', { name: '12:00 PM, available' }));
     await fireEvent.changeText(screen.getByLabelText('Address'), '12 Residency Rd, Bangalore');
     await fireEvent.press(screen.getByRole('button', { name: 'Confirm booking' }));
