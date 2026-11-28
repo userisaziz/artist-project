@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { RefreshControl, ScrollView, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppText } from '../../../src/components/common/AppText';
@@ -13,6 +13,10 @@ import { ErrorView, LoadingView } from '../../../src/components/common/StateView
 import { useTheme } from '../../../src/core/theme/theme-provider';
 import { useBooking, useBookingWrite } from '../../../src/hooks/bookings/bookings';
 import { Breakdown } from '../../../src/components/bookings/Breakdown';
+import { BookingTimeline } from '../../../src/components/bookings/BookingTimeline';
+import { PressableFeedback } from '../../../src/components/common/PressableFeedback';
+import { Icon } from '../../../src/components/common/Icon';
+import { usePullToRefresh } from '../../../src/hooks/common/use-pull-to-refresh';
 import { OrderSummary } from '../../../src/components/bookings/OrderSummary';
 import { AnswerList } from '../../../src/components/catalog/AnswerList';
 import { countLabel } from '../../../src/utils/catalog/units';
@@ -34,7 +38,8 @@ function refundLine(b: Booking): string | null {
   return b.refund_due ? `Your ${deposit} deposit is being refunded.` : `The ${deposit} deposit isn’t refunded (cancelled within ${FREE_CANCEL_HOURS} hours of the start).`;
 }
 
-// Spec §2 booking/[id]: details, "Rate your experience" (Increment 6), the breakdown, and "Cancel booking" with a confirm step that states the refund.
+// Spec §2 booking/[id]: the artist (opens their page), a status timeline, details, "Rate your experience"
+// (Increment 6), the breakdown, "Cancel booking" with a confirm step that states the refund, and "Get help".
 export default function BookingDetail() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
@@ -44,6 +49,7 @@ export default function BookingDetail() {
   const chat = useChatOpener('customer');
   const now = useNow();
   const router = useRouter();
+  const pull = usePullToRefresh(booking.refetch);
   const [confirming, setConfirming] = useState(false);
   const [withdrawing, setWithdrawing] = useState(false);
   const [cancelling, setCancelling] = useState(false);
@@ -97,16 +103,26 @@ export default function BookingDetail() {
   };
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: theme.colors.background }} contentContainerStyle={{ paddingTop: insets.top + theme.spacing.sm, paddingHorizontal: theme.spacing.md, paddingBottom: insets.bottom + theme.spacing.xl, gap: 16 }}>
+    <ScrollView
+      style={{ flex: 1, backgroundColor: theme.colors.background }}
+      refreshControl={<RefreshControl refreshing={pull.refreshing} onRefresh={pull.onRefresh} tintColor={theme.colors.brand} colors={[theme.colors.brand]} />}
+      contentContainerStyle={{ paddingTop: insets.top + theme.spacing.sm, paddingHorizontal: theme.spacing.md, paddingBottom: insets.bottom + theme.spacing.xl, gap: 16 }}>
       <BackHeader title={`Booking ${b.code}`} />
       <StatusPill label={pill.label} tone={pill.tone} />
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+      <PressableFeedback
+        accessibilityRole="button"
+        accessibilityLabel={`${b.artist.business_name}, ${b.artist.city}. Open their page`}
+        onPress={() => router.push({ pathname: '/customer/artist/[id]', params: { id: b.artist.id } })}
+        style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}
+      >
         <Avatar uri={b.artist.photo_url} name={b.artist.business_name} size={52} />
         <View style={{ flex: 1 }}>
           <AppText variant="subtitle" style={{ color: theme.colors.textPrimary }}>{b.artist.business_name}</AppText>
           <AppText variant="caption" style={{ color: theme.colors.textMuted }}>{b.artist.city}</AppText>
         </View>
-      </View>
+        <Icon name="chevron-right" size={20} color={theme.colors.textMuted} />
+      </PressableFeedback>
+      <Card><BookingTimeline booking={b} /></Card>
       <Card>
         <InfoRow label="Service" value={b.service_name} />
         <InfoRow label="When" value={formatWhen(b.start_at)} />
@@ -154,6 +170,7 @@ export default function BookingDetail() {
         </Card>
       ) : null}
       {error ? <AppText variant="caption" style={{ color: theme.colors.error }}>{error}</AppText> : null}
+      <AppButton label="Get help with this booking" variant="outline" onPress={() => router.push({ pathname: '/customer/support', params: { bookingId: b.id } })} />
     </ScrollView>
   );
 }
