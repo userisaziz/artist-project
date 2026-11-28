@@ -163,6 +163,25 @@ async def test_directory_hides_artists_and_services_admins_withdrew(client, engi
     assert (await client.get(f"/api/v1/artists/{ayesha['id']}")).status_code == 404
 
 
+async def test_an_approved_artist_with_nothing_bookable_is_left_out_of_search_but_their_storefront_loads(
+    client, engine
+):
+    admin = await admin_headers(client, engine)
+    ayesha = await approved_artist(client, engine, "+919845081001", admin)
+    noor = await approved_artist(client, engine, "+919845081002", admin, name="Henna by Noor")
+    async with engine.begin() as conn:
+        await conn.execute(
+            text("UPDATE artist_service_item SET status='pending' WHERE artist_id=:i"), {"i": noor["id"]}
+        )
+
+    for query in ("", "?q=henna", "?sort=rating", "?near_lat=12.93&near_lng=77.62"):
+        body = (await client.get(f"/api/v1/artists{query}")).json()
+        assert noor["id"] not in [a["id"] for a in body["items"]], query
+    listed = (await client.get("/api/v1/artists")).json()
+    assert ([a["id"] for a in listed["items"]], listed["total"]) == ([ayesha["id"]], 1)
+    assert (await client.get(f"/api/v1/artists/{noor['id']}")).status_code == 200
+
+
 async def test_public_reads_are_limited_per_ip(client, override):
     from app.core.rate_limit import Limit
     from app.directory.dependencies import public_reads_per_ip

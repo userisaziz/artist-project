@@ -71,7 +71,7 @@ class DirectoryRepository:
         self.session = session
 
     def _search(self, filters: SearchFilters, *, load_services: bool = False) -> tuple[Select, SearchColumns]:
-        """Approved artists matching `filters` as (profile, listed-at, distance km or NULL, cheapest service,
+        """Approved artists with at least one approved service matching `filters` as (profile, listed-at, distance km or NULL, cheapest service,
         rating, review count) rows, unordered, plus the columns the sorts need. KYC is never loaded.
 
         The services are left out unless asked for: the card's price comes from the `prices` subquery, and loading
@@ -102,7 +102,9 @@ class DirectoryRepository:
         query = (
             select(ArtistProfile, LISTED_AT, distance, prices.c.from_price, rating, reviews)
             .outerjoin(ratings, ratings.c.artist_id == ArtistProfile.id)
-            .outerjoin(prices, prices.c.artist_id == ArtistProfile.id)
+            # Inner join: an artist with nothing approved to book stays out of search and listings (their
+            # storefront by id still loads).
+            .join(prices, prices.c.artist_id == ArtistProfile.id)
             .where(publicly_visible())
             .options(*options)
         )
