@@ -34,6 +34,7 @@ it('says who the customer is waiting for once the request is sent', async () => 
 
   expect(await screen.findByText('Waiting for Ayesha Mehendi Art')).toBeTruthy();
   expect(screen.getByText(/usually confirms within/)).toBeTruthy();
+  expect(screen.getByText(/^If there’s no answer by .+, the request expires and nothing is owed\.$/)).toBeTruthy();
 });
 
 it('shows the error state when the booking cannot be loaded', async () => {

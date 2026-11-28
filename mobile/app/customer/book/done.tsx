@@ -1,11 +1,11 @@
 import { View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import Svg, { Path } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppText, Accent } from '../../../src/components/common/AppText';
 import { AppButton } from '../../../src/components/common/AppButton';
 import { Card } from '../../../src/components/common/Card';
 import { InfoRow } from '../../../src/components/common/InfoRow';
+import { Icon } from '../../../src/components/common/Icon';
 import { ErrorView, LoadingView } from '../../../src/components/common/StateViews';
 import { useTheme } from '../../../src/core/theme/theme-provider';
 import { useBooking } from '../../../src/hooks/bookings/bookings';
@@ -25,9 +25,7 @@ export default function BookingRequested() {
   return (
     <View style={{ flex: 1, backgroundColor: theme.colors.canvas, paddingTop: insets.top + 56, paddingHorizontal: theme.spacing.lg, paddingBottom: insets.bottom + theme.spacing.lg }}>
       <View style={{ alignSelf: 'center', width: 72, height: 72, borderRadius: 36, backgroundColor: theme.colors.pendingSoft, alignItems: 'center', justifyContent: 'center' }}>
-        <Svg width={34} height={34} viewBox="0 0 24 24" fill="none" stroke={theme.colors.pendingInk} strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round">
-          <Path d="M5 12.5l4.5 4.5L19 7.5" />
-        </Svg>
+        <Icon name="check" size={34} color={theme.colors.pendingInk} />
       </View>
       {booking.data ? (
         <View style={{ alignSelf: 'center', marginTop: 16, paddingVertical: 5, paddingHorizontal: 12, borderRadius: theme.radii.pill, backgroundColor: theme.colors.pendingSoft }}>
@@ -44,6 +42,11 @@ export default function BookingRequested() {
           <AppText variant="body" style={{ textAlign: 'center', color: theme.colors.textSecondary, marginTop: 8 }}>
             {`${booking.data.artist.business_name} usually confirms within ${ACCEPT_WINDOW_HOURS} hours.`}
           </AppText>
+          {booking.data.status === 'requested' ? (
+            <AppText variant="caption" style={{ textAlign: 'center', color: theme.colors.textMuted, marginTop: 4 }}>
+              {`If there’s no answer by ${formatWhen(booking.data.expires_at)}, the request expires and nothing is owed.`}
+            </AppText>
+          ) : null}
           <Card style={{ marginTop: 24 }}>
             <InfoRow label="Booking" value={booking.data.code} />
             <InfoRow label="Service" value={booking.data.service_name} />
