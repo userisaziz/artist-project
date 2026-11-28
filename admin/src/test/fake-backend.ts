@@ -46,7 +46,7 @@ export const category = (overrides: Partial<AdminCategory> & Pick<AdminCategory,
 export function customService(overrides: Partial<CustomServiceItem> = {}): CustomServiceItem {
   return {
     id: 'cs-1', artist_id: 'a-1', business_name: 'Ayesha Mehendi Art', category: { id: 1, name: 'Mehendi' }, subcategory: { id: 2, name: 'Bridal' },
-    name: 'Glitter mehendi', price_paise: 150000, duration_minutes: 60, description: 'Gold glitter accents', status: 'pending',
+    name: 'Glitter mehendi', price_paise: 150000, duration_minutes: 60, description: 'Gold glitter accents', included_items: [], addons: [], status: 'pending',
     rejection_reason: null, created_at: '2026-10-12T09:00:00Z', ...overrides,
   }
 }

@@ -54,6 +54,41 @@ it('rejecting a custom service needs a reason', async () => {
   expect(await screen.findByText('Sent back: Already in the catalog')).toBeInTheDocument()
 })
 
+it('opens a custom service in full, with per-unit pricing, and approves it from there', async () => {
+  const long = 'Gold glitter accents on both hands. '.repeat(6).trim()
+  db.customServices = [customService({
+    description: long, pricing_unit: 'per_unit', quantity_unit: 'piece', min_quantity: 10, included_items: ['Glitter cone', 'Aftercare oil'],
+    addons: [{ id: 'ad-1', name: 'Feet', price_paise: 50000, per_person: true }],
+  })]
+  const user = userEvent.setup()
+  renderSignedIn('/custom-services')
+  expect(await screen.findByText('₹1,500 per piece, min 10')).toBeInTheDocument() // the row's price
+  await user.click(screen.getByRole('button', { name: 'View details for Glitter mehendi' }))
+
+  const dialog = await screen.findByRole('dialog', { name: 'Glitter mehendi' })
+  expect(within(dialog).getByRole('region', { name: 'Description' })).toHaveTextContent(long)
+  expect(within(dialog).getByLabelText('Service details')).toHaveTextContent('₹1,500 per piece, min 10')
+  expect(within(dialog).getByText('Aftercare oil')).toBeInTheDocument()
+  expect(within(dialog).getByText('+₹500 / person')).toBeInTheDocument()
+
+  await user.click(within(dialog).getByRole('button', { name: 'Approve' }))
+  const confirm = await screen.findByRole('alertdialog', { name: 'Approve “Glitter mehendi”?' })
+  expect(confirm).toHaveTextContent('at ₹1,500 per piece, min 10')
+  await user.click(within(confirm).getByRole('button', { name: 'Approve' }))
+  await waitFor(() => expect(calls).toContainEqual({ method: 'POST', path: '/admin/custom-services/cs-1/approve', body: undefined }))
+}, 20_000)
+
+it('a package-priced service shows a plain price, and a decided one has no actions in its details', async () => {
+  db.customServices = [customService({ status: 'rejected', rejection_reason: 'Already in the catalog' })]
+  const user = userEvent.setup()
+  renderSignedIn('/custom-services?status=rejected')
+  await user.click(await screen.findByRole('button', { name: 'View details for Glitter mehendi' }))
+  const dialog = await screen.findByRole('dialog', { name: 'Glitter mehendi' })
+  expect(within(dialog).getByLabelText('Service details')).toHaveTextContent('₹1,500')
+  expect(within(dialog).getByText('Sent back: Already in the catalog')).toBeInTheDocument()
+  expect(within(dialog).queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument()
+})
+
 it('shows an error state when the custom services queue fails to load', async () => {
   db.overrides['/admin/custom-services'] = () => json(500, { code: 'server_error', message: 'Database unavailable' })
   renderSignedIn('/custom-services')

@@ -17,9 +17,11 @@ import { PanelToolbar } from '@/components/console/panel-toolbar'
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import { RejectReasonDialog } from '@/components/RejectReasonDialog'
 import { toastError } from '@/lib/notify'
-import { dateTime, duration, rupees } from '@/lib/format'
+import { dateTime, duration } from '@/lib/format'
+import { CustomServiceDetailDialog } from './CustomServiceDetailDialog'
 import type { CustomServiceItem, ReviewStatus } from '@/lib/types'
 import { useCustomServiceQueue, useDecideCustomService } from './queries'
+import { priceLabel } from './utils'
 
 const TABS: { value: ReviewStatus; label: string; empty: string }[] = [
   { value: 'pending', label: 'Pending', empty: 'No custom services waiting for review.' },
@@ -35,6 +37,7 @@ export function CustomServicesPage() {
   const decide = useDecideCustomService()
   const [rejecting, setRejecting] = useState<CustomServiceItem | null>(null)
   const [approving, setApproving] = useState<CustomServiceItem | null>(null)
+  const [viewing, setViewing] = useState<CustomServiceItem | null>(null)
   const rows = queue.data?.pages.flatMap((p) => p.items) ?? []
   const pending = status === 'pending'
   const columns = pending ? '1.4fr 1.3fr 2fr .8fr .8fr 1fr 190px' : '1.4fr 1.3fr 2fr .8fr .8fr 1fr'
@@ -70,11 +73,13 @@ export function CustomServicesPage() {
             {/* Older rows point straight at a top-level category, so there's no parent to show. */}
             <span className="truncate">{s.category ? `${s.category.name} › ${s.subcategory.name}` : s.subcategory.name}</span>
             <div className="min-w-0">
-              <div className="truncate font-bold">{s.name}</div>
+              <button type="button" className="block max-w-full truncate font-bold text-primary hover:text-primary-hover" aria-label={`View details for ${s.name}`} onClick={() => setViewing(s)}>
+                {s.name}
+              </button>
               {s.description && <div className="truncate text-[11.5px] text-muted-foreground">{s.description}</div>}
               {s.rejection_reason && <div className="text-[11.5px] text-destructive">Sent back: {s.rejection_reason}</div>}
             </div>
-            <span className="tabular-nums">{rupees(s.price_paise)}</span>
+            <span className="tabular-nums">{priceLabel(s)}</span>
             <span>{duration(s.duration_minutes)}</span>
             <span className="text-muted-foreground"><CellLabel>Submitted</CellLabel>{dateTime(s.created_at)}</span>
             {pending && (
@@ -102,13 +107,21 @@ export function CustomServicesPage() {
         )}
       </Panel>
 
+      <CustomServiceDetailDialog
+        item={viewing}
+        pending={decide.isPending}
+        onClose={() => setViewing(null)}
+        onApprove={(item) => { setViewing(null); setApproving(item) }}
+        onReject={(item) => { setViewing(null); setRejecting(item) }}
+      />
+
       <ConfirmDialog
         open={approving !== null}
         title={`Approve “${approving?.name ?? ''}”?`}
         action={{ label: 'Approve', pending: decide.isPending, onConfirm: () => { if (approving) void run(approving, { action: 'approve' }) } }}
         onClose={() => setApproving(null)}
       >
-        {approving && `It goes live on ${approving.business_name}’s profile at ${rupees(approving.price_paise)} and customers can book it straight away.`}
+        {approving && `It goes live on ${approving.business_name}’s profile at ${priceLabel(approving)} and customers can book it straight away.`}
       </ConfirmDialog>
 
       <RejectReasonDialog

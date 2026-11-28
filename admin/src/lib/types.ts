@@ -179,6 +179,12 @@ export interface CustomServiceItem {
   price_paise: number
   duration_minutes: number
   description: string | null
+  included_items: string[]
+  addons: { id: string; name: string; price_paise: number; per_person: boolean }[]
+  /** Per-unit pricing; not in the admin custom-service response yet, so shown only when the API sends it. */
+  pricing_unit?: 'package' | 'per_unit'
+  quantity_unit?: QuantityUnit | null
+  min_quantity?: number
   status: ServiceStatus
   rejection_reason: string | null
   created_at: string
