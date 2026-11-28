@@ -1,6 +1,6 @@
 import { Switch, View } from 'react-native';
-import { AppButton } from '../common/AppButton';
 import { AppText } from '../common/AppText';
+import { InlineRetry } from '../common/InlineRetry';
 import { LoadingView } from '../common/StateViews';
 import { useTheme } from '../../core/theme/theme-provider';
 import { errorMessage } from '../../core/api/error-message';
@@ -20,10 +20,7 @@ export function DayOffToggle({ day, today }: DayOffToggleProps) {
   if (day < today) return null;
   if (!schedule.data) {
     return schedule.isError ? (
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing[2] }}>
-        <AppText variant="caption" accessibilityRole="alert" style={{ flex: 1, color: theme.colors.error }}>{`Couldn’t load your days off. ${errorMessage(schedule.error)}`}</AppText>
-        <AppButton label="Retry" accessibilityLabel="Retry loading days off" variant="secondary" onPress={() => { void schedule.refetch(); }} />
-      </View>
+      <InlineRetry message="Couldn’t load your days off." error={schedule.error} onRetry={() => { void schedule.refetch(); }} retryLabel="Retry loading days off" />
     ) : <LoadingView label="Loading your days off" shape="spinner" />;
   }
   const off = schedule.data.days_off.includes(day);

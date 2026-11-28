@@ -3,6 +3,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppText } from '../common/AppText';
 import { BackHeader } from '../common/BackHeader';
 import { ErrorView, LoadingView } from '../common/StateViews';
+import { InlineRetry } from '../common/InlineRetry';
+import { EarningsBreakdown } from './EarningsBreakdown';
 import { useTheme } from '../../core/theme/theme-provider';
 import { useArtistEarnings } from '../../hooks/bookings/bookings';
 import { formatPrice } from '../../utils/common/format';
@@ -35,13 +37,20 @@ export function EarningsHistory() {
           data={months}
           keyExtractor={(m) => m.month}
           ListHeaderComponent={(
-            <View style={{ borderRadius: theme.radii.card, backgroundColor: theme.colors.brandSoft, padding: 16, marginVertical: 12, gap: 4 }}>
-              <AppText variant="caption" style={{ color: theme.colors.textMuted }}>Last 12 months</AppText>
-              <AppText variant="display" style={{ fontSize: 28, lineHeight: 34, color: theme.colors.heading }}>{formatPrice(total)}</AppText>
-              <AppText variant="caption" style={{ color: theme.colors.textSecondary }}>
-                {anything ? 'What you kept from completed bookings. Clients pay you directly.' : 'Complete a booking and your earnings show up here.'}
-              </AppText>
-            </View>
+            <>
+              {earnings.isError ? (
+                <InlineRetry message="Couldn’t refresh your earnings." error={earnings.error} onRetry={() => { void earnings.refetch(); }} retryLabel="Retry earnings" />
+              ) : null}
+              <View style={{ borderRadius: theme.radii.card, backgroundColor: theme.colors.brandSoft, padding: 16, marginVertical: 12, gap: 4 }}>
+                <AppText variant="caption" style={{ color: theme.colors.textMuted }}>Last 12 months</AppText>
+                <AppText variant="display" style={{ fontSize: 28, lineHeight: 34, color: theme.colors.heading }}>{formatPrice(total)}</AppText>
+                <AppText variant="caption" style={{ color: theme.colors.textSecondary }}>
+                  {anything ? 'What you kept from completed bookings, after commission. Clients pay you directly.' : 'Complete a booking and your earnings show up here.'}
+                </AppText>
+              </View>
+              <EarningsBreakdown />
+              <AppText variant="label" style={{ color: theme.colors.textPrimary }}>Month by month</AppText>
+            </>
           )}
           renderItem={({ item }) => <MonthRow month={item} />}
           contentContainerStyle={{ paddingBottom: insets.bottom + theme.spacing.xl }}

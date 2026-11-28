@@ -47,6 +47,21 @@ export function amountToCollect(b: { total_paise: number; balance_paise: number;
   return b.deposit_paid_at ? b.balance_paise : b.total_paise;
 }
 
+type ArtistMoney = { subtotal_paise: number; commission_paise: number | null; artist_earning_paise: number | null };
+
+/** Adds up the artist's side of some bookings: the service value, the platform's commission and what the artist keeps. */
+export function earningsSummary(bookings: ArtistMoney[]): { count: number; subtotal_paise: number; commission_paise: number; earning_paise: number } {
+  return bookings.reduce(
+    (sum, b) => ({
+      count: sum.count + 1,
+      subtotal_paise: sum.subtotal_paise + b.subtotal_paise,
+      commission_paise: sum.commission_paise + (b.commission_paise ?? 0),
+      earning_paise: sum.earning_paise + (b.artist_earning_paise ?? 0),
+    }),
+    { count: 0, subtotal_paise: 0, commission_paise: 0, earning_paise: 0 },
+  );
+}
+
 /** Hourly IST start times of a day, as ISO instants. */
 export function slotStarts(dateKey: string): string[] {
   const midnight = istDayStart(dateKey);
