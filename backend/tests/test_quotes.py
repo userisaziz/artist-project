@@ -95,7 +95,7 @@ async def test_enquiry_quote_accept_books_a_confirmed_booking_at_the_quoted_pric
     assert e["artist"]["business_name"] == "Ayesha Mehendi Art"
     assert e["artist"]["city"] == "Bangalore"
     assert e["artist"]["photo_url"]
-    assert set(e["customer"]) == {"first_name", "last_name"}
+    assert set(e["customer"]) == {"first_name", "last_name", "avatar_url"}
     assert (e["quote"], e["decline_reason"], e["booking_id"]) == (None, None, None)
 
     received = (await inbox(client, artist["headers"]))[0]

@@ -41,7 +41,7 @@ ARTIST_VIEWS: dict[ArtistView, ColumnElement[bool]] = {
 
 
 def enquiry_out(row: EnquiryRow, storage: ImageStorage) -> dict[str, Any]:
-    """The same shape for both sides; the customer is shown by name only."""
+    """The same shape for both sides; the customer is shown by name and profile photo."""
     e = row.enquiry
     quote = None
     if e.quoted_at is not None:
@@ -72,7 +72,7 @@ def enquiry_out(row: EnquiryRow, storage: ImageStorage) -> dict[str, Any]:
             "photo_url": storage.url(row.photo_key, "thumb") if row.photo_key else None,
             "city": row.city,
         },
-        "customer": {"first_name": row.first_name, "last_name": row.last_name},
+        "customer": {"first_name": row.first_name, "last_name": row.last_name, "avatar_url": row.avatar_url},
         "quote": quote,
         "decline_reason": e.decline_reason,
         "booking_id": e.booking_id,

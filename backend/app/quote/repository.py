@@ -23,6 +23,7 @@ class EnquiryRow(NamedTuple):
     city: str
     first_name: str | None
     last_name: str | None
+    avatar_url: str | None
 
 
 def rows_query() -> Select:
@@ -34,6 +35,7 @@ def rows_query() -> Select:
             ArtistProfile.city,
             User.first_name,
             User.last_name,
+            User.avatar_url,
         )
         .join(ArtistProfile, ArtistProfile.id == QuoteEnquiry.artist_id)
         .join(User, User.id == QuoteEnquiry.customer_id)

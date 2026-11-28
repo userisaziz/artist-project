@@ -25,6 +25,7 @@ class BookingRow(NamedTuple):
     first_name: str | None
     last_name: str | None
     phone: str
+    avatar_url: str | None
     review_id: uuid.UUID | None
     review_rating: int | None
     review_status: ReviewStatus | None
@@ -41,6 +42,7 @@ def rows_query() -> Select:
             User.first_name,
             User.last_name,
             User.phone,
+            User.avatar_url,
             Review.id,
             Review.rating,
             Review.status,

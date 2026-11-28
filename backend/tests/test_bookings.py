@@ -186,6 +186,30 @@ async def test_bookings_need_a_customer_account(client, engine):
 # --- artist side ----------------------------------------------------------------------------------
 
 
+async def test_the_artist_sees_the_customers_avatar_on_bookings_and_enquiries(client, engine):
+    _, artist, customer = await setup(client, engine)
+    b = (await book(client, customer, artist)).json()
+    assert b["customer"]["avatar_url"] is None  # no photo yet
+    photo = "https://cdn.example.com/avatars/priya.jpg"
+    async with engine.begin() as conn:
+        await conn.execute(
+            text("UPDATE user_account SET avatar_url = :u WHERE phone = :p"), {"u": photo, "p": CUSTOMER_PHONE}
+        )
+
+    detail = (await client.get(f"/api/v1/artists/me/bookings/{b['id']}", headers=artist["headers"])).json()
+    listed = (await client.get("/api/v1/artists/me/bookings", headers=artist["headers"])).json()["items"]
+    assert detail["customer"]["avatar_url"] == listed[0]["customer"]["avatar_url"] == photo
+
+    enquiry = await client.post(
+        "/api/v1/enquiries",
+        headers=customer,
+        json={"artist_id": artist["id"], "event_date": slot()[:10], "details": "Mehendi for a sangeet, eight guests"},
+    )
+    assert enquiry.status_code == 201, enquiry.text
+    seen = (await client.get(f"/api/v1/artists/me/enquiries/{enquiry.json()['id']}", headers=artist["headers"])).json()
+    assert seen["customer"]["avatar_url"] == photo
+
+
 async def test_artist_opens_one_of_their_bookings_but_not_another_artists(client, engine):
     admin, artist, customer = await setup(client, engine)
     b = (await book(client, customer, artist, note="Gate code 4411")).json()

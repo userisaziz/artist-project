@@ -82,6 +82,7 @@ class BookingCustomer(APIModel):
     id: uuid.UUID
     first_name: str | None
     last_name: str | None
+    avatar_url: str | None  # the customer's profile photo, when they have one
 
 
 class AdminBookingCustomer(BookingCustomer):

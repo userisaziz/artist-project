@@ -25,6 +25,7 @@ def booking_out(row: BookingRow, storage: ImageStorage, view: View, now: datetim
         "id": b.customer_id,
         "first_name": row.first_name,
         "last_name": row.last_name,
+        "avatar_url": row.avatar_url,
         **({"phone": row.phone} if admin else {}),
     }
     return {
