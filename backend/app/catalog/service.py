@@ -133,7 +133,8 @@ class CategoryService:
         await self.session.flush()
         return CategoryUsage(category, await self._usage_of(category))
 
-    async def _check_fields(self, schema: list[FieldDef], parent_id: int | None, category: Category | None) -> None:
+    # Sequence, not list: inside this class `list` names the CategoryService.list method.
+    async def _check_fields(self, schema: Sequence[FieldDef], parent_id: int | None, category: Category | None) -> None:
         """Keys unique within the row and against its parent's; a category's keys also can't clash with its
         subcategories' own (they are merged when a service is filed under one)."""
         parent = await self.session.get(Category, parent_id) if parent_id is not None else None

@@ -2,6 +2,7 @@
 
 import uuid
 from datetime import date, datetime
+from typing import TYPE_CHECKING
 
 import sqlalchemy as sa
 from sqlalchemy import (
@@ -36,6 +37,8 @@ artist_categories = Table(
 
 class ArtistProfile(Base, TimestampMixin):
     __tablename__ = "artist_profile"
+    if TYPE_CHECKING:
+        has_kyc: Mapped[bool]  # a column_property attached after ArtistKyc is defined (bottom of this module)
     # Fetch server defaults (status, timestamps) via RETURNING: async sessions can't lazy-load them after flush.
     __mapper_args__ = {"eager_defaults": True}
 

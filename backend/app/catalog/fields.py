@@ -10,6 +10,7 @@ Values live in JSONB (``artist_service_item.attributes``; bookings and enquiries
 the labels, so later schema edits never rewrite history) and are validated here against the schema.
 """
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date
 from enum import StrEnum
@@ -97,7 +98,7 @@ class FieldAnswer(APIModel):
     unit: str | None = None
 
 
-def check_schema(fields: list[FieldDef], inherited: list[FieldDef] = ()) -> list[FieldDef]:
+def check_schema(fields: Sequence[FieldDef], inherited: Sequence[FieldDef] = ()) -> list[FieldDef]:
     """At most MAX_FIELDS, and keys unique within the category and against the parent's."""
     if len(fields) > MAX_FIELDS:
         raise ValidationError(f"A category has at most {MAX_FIELDS} fields")
@@ -105,7 +106,7 @@ def check_schema(fields: list[FieldDef], inherited: list[FieldDef] = ()) -> list
     dupes = sorted({k for k in keys if keys.count(k) > 1})
     if dupes:
         raise ValidationError(f"Field keys must be unique: {', '.join(dupes)}")
-    return fields
+    return list(fields)
 
 
 def parse_schema(raw: list[dict] | None) -> list[FieldDef]:
