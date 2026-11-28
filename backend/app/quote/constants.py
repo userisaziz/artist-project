@@ -9,7 +9,8 @@ from app.core.rate_limit import Limit
 
 class EnquiryStatus(StrEnum):
     """open (no quote yet) → quoted (re-quotable) → accepted (booked); or declined by the artist, cancelled by the
-    customer, or expired (the quote's valid-until date or the event date passed; applied lazily on read)."""
+    customer, or expired (the quote's valid-until date or the event date passed; applied lazily on read and by the
+    maintenance job, which tells both sides)."""
 
     open = "open"
     quoted = "quoted"

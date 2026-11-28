@@ -1,7 +1,8 @@
 """Bookings for customers and artists: request a slot, accept, decline, complete, cancel, and move (reschedule).
 
 Unanswered requests expire lazily: each read or write first marks overdue requests `expired` and drops
-unanswered asks to move a booking.
+unanswered asks to move a booking. The maintenance job (app.booking.jobs) also expires them, tells both sides,
+sends day-before reminders and completes bookings left open after they ended.
 Writes commit before returning, because `get_db` commits only after the response is sent and a
 customer must never see "requested" for a booking that wasn't saved.
 """
@@ -73,6 +74,12 @@ def mark_cancelled(booking: Booking, now: datetime, by: Canceller, reason: str |
     booking.cancel_reason = reason
     booking.refund_due = refund_due if booking.deposit_paise else None
     clear_reschedule(booking)  # a cancelled booking has nothing left to move
+
+
+def mark_completed(booking: Booking, now: datetime) -> None:
+    """Done: reviews open and the booking counts toward the artist's earnings from `now`."""
+    booking.status = BookingStatus.completed
+    booking.completed_at = now
 
 
 async def cancel_upcoming_for_deleted_account(
@@ -532,6 +539,7 @@ class BookingService:
         if await self.bookings.busy_ranges(booking.artist_id, start, end, now, excluding=booking.id):
             raise ConflictError(TAKEN)
         booking.start_at, booking.end_at = start, end
+        booking.reminder_sent_at = None  # the reminder is for the new time
         clear_reschedule(booking)
         try:
             await self.session.flush()
@@ -556,8 +564,7 @@ class BookingService:
         now = self.clock.now()
         if now < booking.start_at:
             raise ConflictError("You can mark it completed once it has started")
-        booking.status = BookingStatus.completed
-        booking.completed_at = now
+        mark_completed(booking, now)
         return await self.save(booking_id, theirs, view="artist")
 
     async def earnings(self, user: User, months: int) -> dict[str, Any]:

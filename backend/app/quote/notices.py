@@ -59,3 +59,24 @@ async def declined(session: AsyncSession, e: QuoteEnquiry, business_name: str) -
         f"{business_name} can't take your enquiry for {_day(e)}. Try another artist.",
         f"/customer/enquiries/{e.id}",
     )
+
+
+async def expired(session: AsyncSession, e: QuoteEnquiry) -> None:
+    """The event date or the quote's valid-until date passed: both sides hear it lapsed."""
+    what = "The quote" if e.quoted_at is not None else "Your enquiry"
+    await notification_service.notify(
+        session,
+        e.customer_id,
+        "enquiry_expired",
+        "Enquiry expired",
+        f"{what} for {_day(e)} expired. Send a new enquiry if you still need it.",
+        f"/customer/enquiries/{e.id}",
+    )
+    await notification_service.notify_artist(
+        session,
+        e.artist_id,
+        "enquiry_expired",
+        "Enquiry expired",
+        f"The enquiry for {_day(e)} expired",
+        f"/artist/enquiries/{e.id}",
+    )

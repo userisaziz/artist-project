@@ -120,6 +120,19 @@ class QuoteRepository:
             )
         ).scalar_one_or_none()
 
+    async def locked_batch(self, limit: int, *where: ColumnElement[bool]) -> Sequence[QuoteEnquiry]:
+        """Up to `limit` matching enquiries, oldest first, row-locked; rows another transaction holds are skipped."""
+        return (
+            await self.session.scalars(
+                select(QuoteEnquiry)
+                .where(*where)
+                .order_by(QuoteEnquiry.created_at, QuoteEnquiry.id)
+                .limit(limit)
+                .with_for_update(skip_locked=True)
+                .execution_options(populate_existing=True)
+            )
+        ).all()
+
     async def lock_customer(self, customer_id: uuid.UUID) -> None:
         """One customer's concurrent enquiries queue here, so the cap and the one-per-artist rule hold."""
         await self.session.execute(select(User.id).where(User.id == customer_id).with_for_update())

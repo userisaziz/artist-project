@@ -66,3 +66,45 @@ async def reschedule_answered(session: AsyncSession, b: Booking, accepted: bool)
     body = f"{b.service_name} is now on {when(b)}" if accepted else f"{b.service_name} stays on {when(b)}"
     kind: Kind = "reschedule_accepted" if accepted else "reschedule_declined"
     await notification_service.notify(session, b.customer_id, kind, title, body, f"/customer/booking/{b.id}")
+
+
+async def expired(session: AsyncSession, b: Booking) -> None:
+    """A request nobody answered in time: both sides hear it lapsed."""
+    await notification_service.notify(
+        session,
+        b.customer_id,
+        "booking_expired",
+        "Request expired",
+        f"{b.service_name} on {when(b)} wasn't answered in time. Pick another artist or time.",
+        f"/customer/booking/{b.id}",
+    )
+    await notification_service.notify_artist(
+        session,
+        b.artist_id,
+        "booking_expired",
+        "Request expired",
+        f"You didn't answer the request for {b.service_name} on {when(b)} in time",
+        f"/artist/booking/{b.id}",
+    )
+
+
+async def reminder(session: AsyncSession, b: Booking) -> None:
+    body = f"{b.service_name} on {when(b)}"
+    await notification_service.notify(
+        session, b.customer_id, "booking_reminder", "Your booking is coming up", body, f"/customer/booking/{b.id}"
+    )
+    await notification_service.notify_artist(
+        session, b.artist_id, "booking_reminder", "Booking coming up", body, f"/artist/booking/{b.id}"
+    )
+
+
+async def completed(session: AsyncSession, b: Booking) -> None:
+    """Sent when a booking is completed for the artist after it ended: reviews are open."""
+    await notification_service.notify(
+        session,
+        b.customer_id,
+        "booking_completed",
+        "How did it go?",
+        f"{b.service_name} on {when(b)} is done. Leave a review.",
+        f"/customer/booking/{b.id}",
+    )

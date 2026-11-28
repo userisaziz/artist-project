@@ -259,6 +259,20 @@ class BookingRepository:
             )
         ).all()
 
+    async def locked_batch(self, limit: int, *where: ColumnElement[bool]) -> Sequence[Booking]:
+        """Up to `limit` matching bookings, oldest start first, row-locked; rows another transaction holds are
+        skipped (a later run gets them), so a periodic job never waits on a customer's or artist's change."""
+        return (
+            await self.session.scalars(
+                select(Booking)
+                .where(*where)
+                .order_by(Booking.start_at, Booking.id)
+                .limit(limit)
+                .with_for_update(skip_locked=True)
+                .execution_options(populate_existing=True)
+            )
+        ).all()
+
     async def lock_approved_artist(self, artist_id: uuid.UUID) -> Row | None:
         """(id, user_id) of an approved artist, row-locked: requests for one artist queue behind each other."""
         return (

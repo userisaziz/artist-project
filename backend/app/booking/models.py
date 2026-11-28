@@ -84,6 +84,9 @@ class Booking(Base, TimestampMixin):
     reschedule_requested_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     reschedule_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     reschedule_declined_reason: Mapped[str | None] = mapped_column(String(500))  # the artist's last decline
+    # Once-only notices sent by the maintenance job (app.booking.jobs).
+    expiry_notified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # both sides told it lapsed
+    reminder_sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # day-before reminder
 
     __table_args__ = (
         sa.Index("ix_booking_artist_start", "artist_id", "start_at"),

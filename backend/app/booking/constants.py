@@ -1,5 +1,6 @@
 """Request allowances for booking writes (fixed windows, see app.core.rate_limit)."""
 
+from datetime import timedelta
 from enum import StrEnum
 
 from app.core.rate_limit import Limit
@@ -7,6 +8,11 @@ from app.core.rate_limit import Limit
 BOOKING_REQUESTS_PER_USER = Limit(hits=30, window_seconds=3600)
 REVIEWS_PER_USER = Limit(hits=30, window_seconds=3600)
 RESCHEDULE_REQUESTS_PER_USER = Limit(hits=20, window_seconds=3600)
+
+# Lifecycle steps run by the maintenance job (app.booking.jobs).
+REMINDER_LEAD = timedelta(hours=24)  # both sides get a reminder once a confirmed booking is this close
+AUTO_COMPLETE_AFTER = timedelta(hours=12)  # confirmed bookings this long past their end count as done
+JOB_BATCH = 500  # rows one step handles per run; the next run picks up the rest
 
 MAX_BOOKING_ADDONS = 10  # the most add-ons one service can have (app.artist.constants.MAX_ADDONS)
 MAX_ADDON_GUESTS = 50  # per-person add-ons: guests booked in one go

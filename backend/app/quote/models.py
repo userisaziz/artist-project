@@ -60,6 +60,8 @@ class QuoteEnquiry(Base, TimestampMixin):
     booking_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("booking.id", ondelete="SET NULL")
     )
+    # Both sides told it expired, once, by the maintenance job (app.quote.jobs).
+    expiry_notified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     __table_args__ = (
         sa.CheckConstraint("budget_paise IS NULL OR budget_paise > 0", name="budget_positive"),
