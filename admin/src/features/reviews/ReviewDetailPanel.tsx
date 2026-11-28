@@ -2,9 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { toast } from 'sonner'
 import { artistPath, bookingPath } from '@/lib/paths'
-import {
-  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
-} from '@/components/ui/alert-dialog'
+import { ConfirmDialog } from '@/components/confirm-dialog'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Field, FieldLabel } from '@/components/ui/field'
@@ -22,6 +20,13 @@ const DECISIONS: Record<ReviewDecision, { label: string; done: string; variant: 
   publish: { label: 'Publish', done: 'Review published', variant: 'default' },
   hide: { label: 'Hide', done: 'Review hidden', variant: 'outline' },
   remove: { label: 'Remove', done: 'Review removed', variant: 'destructive' },
+}
+
+/** What each decision does, asked before it is sent. */
+const CONFIRM: Record<ReviewDecision, { title: string; body: (artist: string) => string; action: string }> = {
+  publish: { title: 'Publish this review?', body: (a) => `It shows on ${a}’s profile and counts towards their rating.`, action: 'Publish review' },
+  hide: { title: 'Hide this review?', body: (a) => `It comes off ${a}’s profile until a moderator publishes it again.`, action: 'Hide review' },
+  remove: { title: 'Remove this review?', body: (a) => `It disappears from ${a}’s profile for good. This can’t be undone.`, action: 'Remove review' },
 }
 
 /** A right-hand panel over the queue: the whole review, why it is here, and the moderator's decision. */
@@ -43,7 +48,7 @@ export function ReviewDetailPanel({ review, onClose, onDecided }: {
 function ReviewDetail({ review: r, onDecided }: { review: AdminReview; onDecided: (review: AdminReview) => void }) {
   const decide = useDecideReview()
   const [note, setNote] = useState(r.moderator_note ?? '')
-  const [confirmingRemove, setConfirmingRemove] = useState(false)
+  const [confirming, setConfirming] = useState<ReviewDecision | null>(null)
   const decisions = decisionsFor(r.status)
 
   const submit = async (decision: ReviewDecision) => {
@@ -54,10 +59,9 @@ function ReviewDetail({ review: r, onDecided }: { review: AdminReview; onDecided
     } catch (e) {
       toastError(e)
     } finally {
-      setConfirmingRemove(false)
+      setConfirming(null)
     }
   }
-  const choose = (decision: ReviewDecision) => (decision === 'remove' ? setConfirmingRemove(true) : void submit(decision))
 
   return (
     <>
@@ -114,23 +118,24 @@ function ReviewDetail({ review: r, onDecided }: { review: AdminReview; onDecided
       {decisions.length > 0 && (
         <div className="flex justify-end gap-2 border-t border-line bg-row-hover p-4">
           {decisions.map((d) => (
-            <Button key={d} variant={DECISIONS[d].variant} disabled={decide.isPending} onClick={() => choose(d)}>{DECISIONS[d].label}</Button>
+            <Button key={d} variant={DECISIONS[d].variant} disabled={decide.isPending} onClick={() => setConfirming(d)}>{DECISIONS[d].label}</Button>
           ))}
         </div>
       )}
 
-      <AlertDialog open={confirmingRemove} onOpenChange={(open) => !open && setConfirmingRemove(false)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Remove this review?</AlertDialogTitle>
-            <AlertDialogDescription>It disappears from {r.artist.business_name}’s profile for good. This can’t be undone.</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Keep it</AlertDialogCancel>
-            <AlertDialogAction variant="destructive" disabled={decide.isPending} onClick={() => { void submit('remove') }}>Remove review</AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmDialog
+        open={confirming !== null}
+        title={confirming ? CONFIRM[confirming].title : ''}
+        action={{
+          label: confirming ? CONFIRM[confirming].action : '',
+          pending: decide.isPending,
+          destructive: confirming !== 'publish',
+          onConfirm: () => { if (confirming) void submit(confirming) },
+        }}
+        onClose={() => setConfirming(null)}
+      >
+        {confirming && CONFIRM[confirming].body(r.artist.business_name)}
+      </ConfirmDialog>
     </>
   )
 }

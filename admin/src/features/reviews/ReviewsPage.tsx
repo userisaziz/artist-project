@@ -32,8 +32,27 @@ export function ReviewsPage() {
   const status = isReviewStatus(raw) ? raw : DEFAULT_REVIEW_STATUS
   const list = useReviews(status)
   const rows = list.data?.pages.flatMap((p) => p.items) ?? []
-  // The panel keeps its own copy, so it shows the decided review even after it leaves this status.
-  const [selected, setSelected] = useState<AdminReview | null>(null)
+  // The open review lives in the URL (?review=), so it survives a reload and can be shared.
+  const reviewId = params.get('review')
+  // The last decided review, kept when nothing follows it so the panel shows the outcome after it leaves this status.
+  const [decided, setDecided] = useState<AdminReview | null>(null)
+  const selected = (decided?.id === reviewId ? decided : rows.find((r) => r.id === reviewId)) ?? null
+
+  const open = (id: string | null) => {
+    setDecided(null)
+    setParams((prev) => {
+      const next = new URLSearchParams(prev)
+      if (id) next.set('review', id)
+      else next.delete('review')
+      return next
+    })
+  }
+  /** After a decision, move on to the next review in the list; on the last one, stay to show the outcome. */
+  const advance = (updated: AdminReview) => {
+    const next = rows.slice(rows.findIndex((r) => r.id === updated.id) + 1)[0]
+    if (next) open(next.id)
+    else setDecided(updated)
+  }
 
   return (
     <>
@@ -51,7 +70,7 @@ export function ReviewsPage() {
         {list.isError && <GridMessage state="error" onRetry={() => { void list.refetch() }}>Couldn’t load reviews. {list.error.message}</GridMessage>}
         {list.isSuccess && rows.length === 0 && <GridMessage state="empty">{EMPTY[status]}</GridMessage>}
         {rows.map((r) => (
-          <GridRow key={r.id} columns={COLUMNS} onClick={() => setSelected(r)} selected={selected?.id === r.id}>
+          <GridRow key={r.id} columns={COLUMNS} onClick={() => open(r.id)} selected={reviewId === r.id}>
             <div className="flex min-w-0 items-center gap-2.5">
               <InitialsAvatar name={r.reviewer_name} />
               <div className="min-w-0">
@@ -79,7 +98,7 @@ export function ReviewsPage() {
         )}
       </Panel>
 
-      <ReviewDetailPanel review={selected} onClose={() => setSelected(null)} onDecided={setSelected} />
+      <ReviewDetailPanel review={selected} onClose={() => open(null)} onDecided={advance} />
     </>
   )
 }

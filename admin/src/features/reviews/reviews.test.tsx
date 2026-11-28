@@ -66,8 +66,13 @@ it('the review detail explains the flag and publishes with a note', async () => 
   expect(within(panel).getByRole('button', { name: 'Hide' })).toBeInTheDocument()
   expect(within(panel).getByRole('button', { name: 'Remove' })).toBeInTheDocument()
 
+  expect(window.location.search).toBe('?review=r-1')
+
   await user.type(within(panel).getByLabelText('Internal note'), 'Booking BK-7F3K2Q is real; the review stands')
   await user.click(within(panel).getByRole('button', { name: 'Publish' }))
+  const confirm = await screen.findByRole('alertdialog', { name: 'Publish this review?' })
+  expect(calls.some((c) => c.path.endsWith('/decision'))).toBe(false)
+  await user.click(within(confirm).getByRole('button', { name: 'Publish review' }))
   expect(await within(panel).findByText('Published')).toBeInTheDocument()
   expect(calls).toContainEqual({ method: 'POST', path: '/admin/reviews/r-1/decision', body: { decision: 'publish', note: 'Booking BK-7F3K2Q is real; the review stands' } })
   expect(within(panel).queryByRole('button', { name: 'Publish' })).not.toBeInTheDocument() // already published
@@ -75,11 +80,39 @@ it('the review detail explains the flag and publishes with a note', async () => 
 
   await user.click(within(panel).getByRole('button', { name: 'Close' }))
   await waitFor(() => expect(screen.queryByText('Priya R. → Ayesha Mehendi Art')).not.toBeInTheDocument()) // left the Flagged queue
+  expect(window.location.search).toBe('')
+})
+
+it('opens the review named in the URL and moves on to the next one after a decision', async () => {
+  db.reviews = reviewQueue()
+  const user = userEvent.setup()
+  renderSignedIn('/reviews?status=hidden&review=r-2')
+  const panel = await screen.findByRole('dialog', { name: 'Vikram T. → Ink & Om Tattoo' })
+
+  await user.click(within(panel).getByRole('button', { name: 'Publish' }))
+  await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Publish review' }))
+  expect(await screen.findByRole('dialog', { name: 'Kiran M. → Lens & Light' })).toBeInTheDocument()
+  expect(new URLSearchParams(window.location.search).get('review')).toBe('r-3')
+  expect(calls).toContainEqual({ method: 'POST', path: '/admin/reviews/r-2/decision', body: { decision: 'publish' } })
+})
+
+it('keeps the review open and says why when a decision fails', async () => {
+  db.reviews = reviewQueue()
+  db.overrides['/admin/reviews/r-1/decision'] = () => json(409, { code: 'conflict', message: 'This review was removed' })
+  const user = userEvent.setup()
+  renderSignedIn('/reviews?review=r-1')
+  const panel = await screen.findByRole('dialog', { name: 'Priya R. → Ayesha Mehendi Art' })
+
+  await user.click(within(panel).getByRole('button', { name: 'Hide' }))
+  await user.click(within(await screen.findByRole('alertdialog', { name: 'Hide this review?' })).getByRole('button', { name: 'Hide review' }))
+  expect(await screen.findByText('This review was removed')).toBeInTheDocument()
+  expect(screen.getByRole('dialog', { name: 'Priya R. → Ayesha Mehendi Art' })).toBeInTheDocument()
 })
 
 it('removing a review asks for confirmation first', async () => {
   db.reviews = reviewQueue()
   const user = userEvent.setup()
+  db.reviews = reviewQueue().filter((r) => r.id !== 'r-3') // the last one in the list: the panel stays on it
   renderSignedIn('/reviews?status=hidden')
   await user.click(await screen.findByText('Vikram T. → Ink & Om Tattoo'))
   const panel = await screen.findByRole('dialog')
@@ -89,7 +122,7 @@ it('removing a review asks for confirmation first', async () => {
   await user.click(within(panel).getByRole('button', { name: 'Remove' }))
   let confirm = await screen.findByRole('alertdialog')
   expect(within(confirm).getByText('Remove this review?')).toBeInTheDocument()
-  await user.click(within(confirm).getByRole('button', { name: 'Keep it' }))
+  await user.click(within(confirm).getByRole('button', { name: 'Cancel' }))
   await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
   expect(calls.some((c) => c.path.endsWith('/decision'))).toBe(false)
 
