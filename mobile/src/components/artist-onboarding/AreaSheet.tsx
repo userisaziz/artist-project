@@ -5,6 +5,7 @@ import { AppText } from '../common/AppText';
 import { AppTextField } from '../common/AppTextField';
 import { BottomSheet } from '../common/BottomSheet';
 import { Icon } from '../common/Icon';
+import { LoadingView } from '../common/StateViews';
 import { useTheme } from '../../core/theme/theme-provider';
 import type { Area } from '../../types/catalog/catalog';
 
@@ -12,13 +13,14 @@ interface AreaSheetProps {
   visible: boolean;
   city: string;
   areas: Area[];
+  loading: boolean;
   selectedId: number | null;
   onPick: (area: Area) => void;
   onClose: () => void;
 }
 
 /** "Choose your area": a search box over the city's areas (a city has a few dozen), ticked when chosen. */
-export function AreaSheet({ visible, city, areas, selectedId, onPick, onClose }: AreaSheetProps) {
+export function AreaSheet({ visible, city, areas, loading, selectedId, onPick, onClose }: AreaSheetProps) {
   const theme = useTheme();
   const [query, setQuery] = useState('');
   const needle = query.trim().toLowerCase();
@@ -28,7 +30,7 @@ export function AreaSheet({ visible, city, areas, selectedId, onPick, onClose }:
     <BottomSheet visible={visible} title={`Areas in ${city}`} onClose={onClose}>
       <AppTextField label="Search area" hideLabel placeholder="Search area" value={query} onChangeText={setQuery} autoCorrect={false} />
       <View style={{ marginTop: 12 }}>
-        {shown.length ? shown.map((a) => (
+        {loading ? <LoadingView label={`Loading areas in ${city}`} shape="spinner" /> : shown.length ? shown.map((a) => (
           <PressableFeedback
             key={a.id}
             accessibilityRole="button"

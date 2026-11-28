@@ -151,7 +151,8 @@ export function LocationForm({ step, eyebrow, saveLabel, onBack, onSaved }: Loca
               <AppButton label="Try again" variant="secondary" onPress={() => { void areas.refetch(); }} />
             </View>
           ) : (
-            <AreaField city={listCity ?? ''} areas={areas.data ?? []} value={area} onChange={setChosen} />
+            // isLoading, not isPending: with no city yet the query is idle, which is not "loading".
+            <AreaField city={listCity ?? ''} areas={areas.data ?? []} loading={areas.isLoading} value={area} onChange={setChosen} />
           )}
         </View>
         <AppTextField

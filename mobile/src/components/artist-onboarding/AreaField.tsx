@@ -10,12 +10,14 @@ import { AreaSheet } from './AreaSheet';
 interface AreaFieldProps {
   city: string;
   areas: Area[];
+  /** The city's list is still on its way: the sheet says so rather than "No areas listed". */
+  loading?: boolean;
   value: Area | null;
   onChange: (area: Area) => void;
 }
 
 /** Field-styled button showing the chosen area; opens the city's area list. */
-export function AreaField({ city, areas, value, onChange }: AreaFieldProps) {
+export function AreaField({ city, areas, loading = false, value, onChange }: AreaFieldProps) {
   const theme = useTheme();
   const [open, setOpen] = useState(false);
   return (
@@ -36,6 +38,7 @@ export function AreaField({ city, areas, value, onChange }: AreaFieldProps) {
         visible={open}
         city={city}
         areas={areas}
+        loading={loading}
         selectedId={value?.id ?? null}
         onPick={(area) => { onChange(area); setOpen(false); }}
         onClose={() => setOpen(false)}

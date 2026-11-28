@@ -1,5 +1,5 @@
 import type { ReactElement } from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider } from '../../core/theme/theme-provider';
 import { transport } from '../../core/api/client';
@@ -186,4 +186,20 @@ it('an approved artist keeps their area, changes the pincode from Me and goes ba
   await waitFor(() => expect(mockBack).toHaveBeenCalled());
   expect(saves()[0].body).toMatchObject({ area_id: 3, pincode: '411021' });
   expect(mockPush).not.toHaveBeenCalled();
+});
+
+it('the area sheet says the list is loading, and only says "No areas" once it came back empty', async () => {
+  let answer: (areas: Area[]) => void = () => {};
+  send.mockImplementation((req: TransportRequest) => {
+    if (parseQuery(req.path).path === '/areas') return new Promise((resolve) => { answer = (json) => resolve({ status: 200, json }); });
+    throw new Error(`unexpected request ${req.method} ${req.path}`);
+  });
+  await wrap(<LocationStep />);
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Choose your area' }));
+  expect(screen.getByLabelText('Loading areas in Pune')).toBeTruthy();
+  expect(screen.queryByText('No areas listed for this city yet.')).toBeNull();
+
+  await act(async () => { answer([]); });
+  expect(await screen.findByText('No areas listed for this city yet.')).toBeTruthy();
 });

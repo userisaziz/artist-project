@@ -9,6 +9,7 @@ import { AppText } from '../../../src/components/common/AppText';
 import { AppButton } from '../../../src/components/common/AppButton';
 import { AppTextField } from '../../../src/components/common/AppTextField';
 import { Chip } from '../../../src/components/common/Chip';
+import { Skeleton } from '../../../src/components/common/Skeleton';
 import { CityField } from '../../../src/components/artist-onboarding/CityField';
 import { ProfileDetailsFields } from '../../../src/components/artist-onboarding/ProfileDetailsFields';
 import { parseExperience } from '../../../src/utils/artist-onboarding/profile-details';
@@ -28,6 +29,18 @@ function CatalogRetry({ message, isError, onRetry }: { message: string; isError:
     <View style={{ marginTop: 8, alignItems: 'flex-start', gap: 8 }}>
       <AppText variant="caption" style={{ color: isError ? theme.colors.error : theme.colors.textMuted }}>{message}</AppText>
       <AppButton label="Try again" variant="secondary" onPress={onRetry} />
+    </View>
+  );
+}
+
+const CHIP_WIDTHS = [92, 118, 76, 104, 88] as const;
+
+/** The category chips' silhouette while the catalog loads, announced once. */
+function ChipsLoading() {
+  const theme = useTheme();
+  return (
+    <View accessible accessibilityLabel="Loading categories" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
+      {CHIP_WIDTHS.map((w) => <Skeleton key={w} height={36} width={w} radius={theme.radii.pill} />)}
     </View>
   );
 }
@@ -139,21 +152,27 @@ export default function ProfileStep() {
       </View>
 
       <AppText variant="label" style={{ color: theme.colors.textSecondary, marginTop: 16 }}>What do you offer?</AppText>
-      {categories.isError || categories.data?.length === 0 ? (
+      {categories.isPending ? (
+        <ChipsLoading />
+      ) : categories.isError || categories.data.length === 0 ? (
         <CatalogRetry message={categories.isError ? errorMessage(categories.error) : 'No categories are available yet.'} isError={categories.isError} onRetry={() => { void categories.refetch(); }} />
       ) : (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
-          {(categories.data ?? []).map((c) => (
+          {categories.data.map((c) => (
             <Chip key={c.id} label={c.name} selected={picked.includes(c.id)} onPress={() => toggle(c.id)} />
           ))}
         </View>
       )}
 
       <AppText variant="label" style={{ color: theme.colors.textSecondary, marginTop: 16, marginBottom: 8 }}>City</AppText>
-      {cities.isError || cities.data?.length === 0 ? (
+      {cities.isPending ? (
+        <View accessible accessibilityLabel="Loading cities">
+          <Skeleton height={50} width="100%" radius={theme.radii.md} />
+        </View>
+      ) : cities.isError || cities.data.length === 0 ? (
         <CatalogRetry message={cities.isError ? errorMessage(cities.error) : 'No cities are available yet.'} isError={cities.isError} onRetry={() => { void cities.refetch(); }} />
       ) : (
-        <CityField value={city} cities={cities.data ?? []} onChange={setCity} />
+        <CityField value={city} cities={cities.data} onChange={setCity} />
       )}
 
       <ProfileDetailsFields experience={experience} onExperienceChange={setExperience} languages={languages} onLanguagesChange={setLanguages} />
