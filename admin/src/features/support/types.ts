@@ -40,11 +40,24 @@ export interface SupportSummary {
   resolved_7d: number
 }
 
+/** The statuses an admin can set from the ticket panel (new is only ever the backend's). */
+export const SETTABLE_STATUSES: { value: Exclude<TicketStatus, 'new'>; label: string }[] = [
+  { value: 'open', label: 'Open' },
+  { value: 'waiting_on_user', label: 'Waiting on user' },
+  { value: 'resolved', label: 'Resolved' },
+]
+
+export const TOPICS: { value: Topic; label: string }[] = [
+  { value: 'account', label: 'Account' },
+  { value: 'booking', label: 'A booking' },
+]
+
 /** The backend's issue lists (app/support/constants.py), for logging a phone request. */
 export const ISSUES: Record<Topic, { value: string; label: string }[]> = {
   booking: [
     { value: 'artist_no_show', label: 'Artist didn’t show up' },
     { value: 'not_as_booked', label: 'Not what I booked' },
+    { value: 'customer_no_show', label: 'Customer didn’t show up' },
     { value: 'other', label: 'Something else about a booking' },
   ],
   account: [

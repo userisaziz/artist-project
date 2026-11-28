@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { calls, db, installFakeBackend, json } from '@/test/fake-backend'
+import { booking, calls, db, installFakeBackend, json } from '@/test/fake-backend'
 import { renderSignedIn } from '@/test/render-app'
 import type { Ticket } from './types'
 import { waitingFor } from './waiting'
@@ -51,7 +51,60 @@ it('works a ticket from the queue: reads it, replies and closes it', async () =>
   expect(calls).toContainEqual({ method: 'POST', path: '/admin/support/tickets/t-1/reply', body: { text: 'Sorry! Rebooking you now.' } })
 
   await user.click(screen.getByRole('button', { name: 'Close' }))
-  await waitFor(() => expect(screen.queryByRole('button', { name: 'Close' })).not.toBeInTheDocument())
+  const confirm = await screen.findByRole('alertdialog', { name: 'Close T-8812?' })
+  expect(calls.some((c) => c.path.endsWith('/close'))).toBe(false)
+  await user.click(within(confirm).getByRole('button', { name: 'Close ticket' }))
+  await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
+  expect(await screen.findByRole('button', { name: 'Reopen' })).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Close' })).not.toBeInTheDocument()
+}, FLOW_TIMEOUT_MS)
+
+it('sets a ticket’s status; choosing Resolved asks first', async () => {
+  const user = userEvent.setup()
+  let current = ticket({ status: 'open' })
+  db.overrides['/admin/support/tickets/t-1'] = () => {
+    const last = calls[calls.length - 1]
+    if (last.method === 'PATCH') current = { ...current, ...(last.body as Partial<Ticket>) }
+    return json(200, current)
+  }
+  renderSignedIn('/support')
+
+  await user.click(await screen.findByRole('button', { name: /T-8812 · Ananya Rao/ }, { timeout: FIRST_RENDER_MS }))
+  await user.selectOptions(await screen.findByRole('combobox', { name: 'Status' }), 'waiting_on_user')
+  await waitFor(() => expect(calls).toContainEqual({ method: 'PATCH', path: '/admin/support/tickets/t-1', body: { status: 'waiting_on_user' } }))
+  await waitFor(() => expect(screen.getByRole('combobox', { name: 'Status' })).toHaveValue('waiting_on_user'))
+
+  current = { ...current, status: 'resolved' }
+  await user.selectOptions(screen.getByRole('combobox', { name: 'Status' }), 'resolved')
+  expect(await screen.findByRole('alertdialog', { name: 'Close T-8812?' })).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Cancel' }))
+  expect(calls.some((c) => c.body !== undefined && JSON.stringify(c.body).includes('resolved'))).toBe(false)
+}, FLOW_TIMEOUT_MS)
+
+it('reopens a resolved ticket', async () => {
+  const user = userEvent.setup()
+  let current = ticket({ status: 'resolved' })
+  db.overrides['/admin/support/tickets/t-1'] = () => {
+    if (calls[calls.length - 1].method === 'PATCH') current = { ...current, status: 'open' }
+    return json(200, current)
+  }
+  renderSignedIn('/support')
+
+  await user.click(await screen.findByRole('button', { name: /T-8812 · Ananya Rao/ }, { timeout: FIRST_RENDER_MS }))
+  await user.click(await screen.findByRole('button', { name: 'Reopen' }))
+  await waitFor(() => expect(calls).toContainEqual({ method: 'PATCH', path: '/admin/support/tickets/t-1', body: { status: 'open' } }))
+  expect(await screen.findByRole('combobox', { name: 'Status' })).toHaveValue('open')
+}, FLOW_TIMEOUT_MS)
+
+it('says so when a status change fails', async () => {
+  const user = userEvent.setup()
+  db.overrides['/admin/support/tickets/t-1'] = () =>
+    calls[calls.length - 1].method === 'PATCH' ? json(409, { code: 'conflict', message: 'Ticket was just closed' }) : json(200, ticket({ status: 'open' }))
+  renderSignedIn('/support')
+
+  await user.click(await screen.findByRole('button', { name: /T-8812 · Ananya Rao/ }, { timeout: FIRST_RENDER_MS }))
+  await user.selectOptions(await screen.findByRole('combobox', { name: 'Status' }), 'waiting_on_user')
+  expect(await screen.findByText('Ticket was just closed')).toBeInTheDocument()
 }, FLOW_TIMEOUT_MS)
 
 it('starts each ticket with an empty reply: a draft never follows you to another ticket', async () => {
@@ -91,6 +144,45 @@ it('logs a phone request as a new ticket', async () => {
     method: 'POST', path: '/admin/support/tickets',
     body: { phone: '+919845067890', topic: 'account', issue: 'change_number', message: 'Wants to move to a new SIM' },
   }))
+}, FLOW_TIMEOUT_MS)
+
+it('logs a phone request about a booking by its code', async () => {
+  const user = userEvent.setup()
+  db.bookings = [booking()]
+  db.overrides['/admin/support/tickets'] = () => json(201, ticket({ id: 't-2', code: 'T-9002', channel: 'phone' }))
+  db.overrides['/admin/support/tickets/t-2'] = () => json(200, ticket({ id: 't-2', code: 'T-9002', channel: 'phone' }))
+  renderSignedIn('/support')
+
+  await user.click(await screen.findByRole('button', { name: /New ticket/ }, { timeout: FIRST_RENDER_MS }))
+  const dialog = await screen.findByRole('dialog')
+  await user.type(within(dialog).getByLabelText('Requester’s mobile'), '+919845022222')
+  await user.selectOptions(within(dialog).getByLabelText('Topic'), 'booking')
+  await user.type(within(dialog).getByLabelText('What they told you'), 'Artist never came')
+  await user.click(within(dialog).getByRole('button', { name: 'Open ticket' }))
+  expect(await within(dialog).findByText(/Enter the booking code/)).toBeInTheDocument()
+
+  await user.type(within(dialog).getByLabelText('Booking code'), 'bk-7f3k2q')
+  await user.selectOptions(within(dialog).getByLabelText('Issue'), 'artist_no_show')
+  await user.click(within(dialog).getByRole('button', { name: 'Open ticket' }))
+  await waitFor(() => expect(calls).toContainEqual({
+    method: 'POST', path: '/admin/support/tickets',
+    body: { phone: '+919845022222', topic: 'booking', issue: 'artist_no_show', message: 'Artist never came', booking_id: 'b-1' },
+  }))
+}, FLOW_TIMEOUT_MS)
+
+it('refuses a booking code that matches no booking', async () => {
+  const user = userEvent.setup()
+  renderSignedIn('/support')
+
+  await user.click(await screen.findByRole('button', { name: /New ticket/ }, { timeout: FIRST_RENDER_MS }))
+  const dialog = await screen.findByRole('dialog')
+  await user.type(within(dialog).getByLabelText('Requester’s mobile'), '+919845022222')
+  await user.selectOptions(within(dialog).getByLabelText('Topic'), 'booking')
+  await user.type(within(dialog).getByLabelText('Booking code'), 'BK-NOPE00')
+  await user.type(within(dialog).getByLabelText('What they told you'), 'x')
+  await user.click(within(dialog).getByRole('button', { name: 'Open ticket' }))
+  expect(await screen.findByText('No booking with the code BK-NOPE00')).toBeInTheDocument()
+  expect(calls.some((c) => c.method === 'POST' && c.path === '/admin/support/tickets')).toBe(false)
 }, FLOW_TIMEOUT_MS)
 
 it('refuses a phone number that isn’t in international format', async () => {

@@ -1,6 +1,7 @@
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/lib/api'
-import type { QueueView, SupportSummary, Ticket, TicketPage, TicketPriority, Topic } from './types'
+import { ApiError } from '@/lib/api'
+import type { QueueView, SupportSummary, Ticket, TicketPage, TicketPriority, TicketStatus, Topic } from './types'
 
 const PAGE_SIZE = 20
 const QUEUE_REFRESH_MS = 30_000
@@ -49,6 +50,7 @@ type TicketAction =
   | { kind: 'assign' }
   | { kind: 'close' }
   | { kind: 'priority'; priority: TicketPriority }
+  | { kind: 'status'; status: TicketStatus } // reopening is status: 'open'
 
 function send(id: string, action: TicketAction) {
   const base = `/admin/support/tickets/${id}`
@@ -61,6 +63,8 @@ function send(id: string, action: TicketAction) {
       return api<Ticket>(`${base}/close`, { method: 'POST' })
     case 'priority':
       return api<Ticket>(base, { method: 'PATCH', body: { priority: action.priority } })
+    case 'status':
+      return api<Ticket>(base, { method: 'PATCH', body: { status: action.status } })
   }
 }
 
@@ -79,12 +83,28 @@ export interface NewTicketInput {
   topic: Topic
   issue: string
   message: string
+  /** Booking topic only: the code the requester read out ("BK-7F3K2Q"), looked up to the booking's id. */
+  bookingCode?: string
+}
+
+/** The booking a code names, via the admin booking search; the ticket API takes its id. */
+async function bookingIdFor(code: string): Promise<string> {
+  const params = new URLSearchParams({ q: code, limit: '5' })
+  const page = await api<{ items: { id: string; code: string }[] }>(`/admin/bookings?${params.toString()}`)
+  const match = page.items.find((b) => b.code.toUpperCase() === code.toUpperCase())
+  if (!match) throw new ApiError('not_found', `No booking with the code ${code}`, 404)
+  return match.id
+}
+
+async function createTicket({ bookingCode, ...input }: NewTicketInput): Promise<Ticket> {
+  const booking_id = input.topic === 'booking' && bookingCode ? await bookingIdFor(bookingCode) : undefined
+  return api<Ticket>('/admin/support/tickets', { method: 'POST', body: booking_id ? { ...input, booking_id } : input })
 }
 
 export function useCreateTicket() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (input: NewTicketInput) => api<Ticket>('/admin/support/tickets', { method: 'POST', body: input }),
+    mutationFn: createTicket,
     onSettled: () => queryClient.invalidateQueries({ queryKey: supportKeys.all }),
   })
 }
