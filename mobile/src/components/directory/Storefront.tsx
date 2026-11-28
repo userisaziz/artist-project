@@ -75,7 +75,7 @@ export function Storefront({ artistId, customer }: StorefrontProps) {
     // Opened from a list: the hero is already known, so it shows at once and the rest fills in below it.
     return (
       <ScrollView style={{ flex: 1, backgroundColor: theme.colors.background }}>
-        <StorefrontHero artist={card} save={customer?.save} />
+        <StorefrontHero artist={card} save={customer?.save} shareable={!!customer} />
         <LoadingView />
       </ScrollView>
     );
@@ -103,7 +103,7 @@ export function Storefront({ artistId, customer }: StorefrontProps) {
   return (
     <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
       <ScrollView ref={scroll} contentContainerStyle={{ paddingBottom: (customer ? FOOTER_SPACE : END_SPACE) + insets.bottom }}>
-        <StorefrontHero artist={artist} save={customer?.save} />
+        <StorefrontHero artist={artist} save={customer?.save} shareable={!!customer} />
         <StorefrontStats artist={artist} />
         {customer ? (
           <StorefrontActions

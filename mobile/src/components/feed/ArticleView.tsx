@@ -18,6 +18,8 @@ import { useNow } from '../../hooks/common/use-now';
 import { articleBlocks, topicLabel } from '../../utils/feed/article';
 import type { FeedNavigation } from './navigation';
 import { Icon } from '../common/Icon';
+import { ShareButton } from '../common/ShareButton';
+import { shareMessage } from '../../utils/common/share-link';
 
 const HERO_HEIGHT = 260;
 
@@ -75,6 +77,7 @@ export function ArticleView({ postId, nav }: { postId: string; nav: FeedNavigati
       </ScrollView>
       <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, flexDirection: 'row', alignItems: 'center', gap: 16, paddingHorizontal: theme.spacing.md, paddingTop: 12, paddingBottom: insets.bottom + 12, backgroundColor: theme.colors.surface, borderTopWidth: 1, borderTopColor: theme.colors.separator }}>
         <LikeButton post={p} />
+        <ShareButton label="Share this post" message={shareMessage(p.title ?? `${artist.business_name}’s post`, `/customer/post/${p.id}`)} />
         <ReportPostButton postId={p.id} />
         <View style={{ flex: 1 }}>
           {/* "Book now", not the first word of the name: "The Henna Room" made it "Book The". */}

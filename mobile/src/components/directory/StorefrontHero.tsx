@@ -7,6 +7,8 @@ import { Icon } from '../common/Icon';
 import { Photo } from '../common/Photo';
 import { PhotoScrim } from '../common/PhotoScrim';
 import { SaveButton, type SaveToggle } from '../common/SaveButton';
+import { ShareButton } from '../common/ShareButton';
+import { shareMessage } from '../../utils/common/share-link';
 import { useTheme } from '../../core/theme/theme-provider';
 import { categoryLine } from './ArtistCardView';
 import { splitName } from '../../utils/directory/storefront';
@@ -17,6 +19,8 @@ interface StorefrontHeroProps {
   artist: ArtistCard;
   /** Saving the artist (customers); the artist's own preview leaves it out. */
   save?: SaveToggle;
+  /** Offer sharing the page (customers). */
+  shareable?: boolean;
 }
 
 const HERO_HEIGHT = 440;
@@ -29,7 +33,7 @@ export const STATS_OVERLAP = 34;
 const NAME_BOTTOM = STATS_OVERLAP + 24;
 
 /** Spec §2 storefront hero: the signature photo full-bleed, with the avatar, "ID verified" (when an ID is on file), name and line over it. */
-export function StorefrontHero({ artist, save }: StorefrontHeroProps) {
+export function StorefrontHero({ artist, save, shareable = false }: StorefrontHeroProps) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const [first, rest] = splitName(artist.business_name);
@@ -42,6 +46,11 @@ export function StorefrontHero({ artist, save }: StorefrontHeroProps) {
         <View style={{ flex: 1 }}>
           <BackHeader />
         </View>
+        {shareable ? (
+          <View style={{ width: SAVE_BUTTON, height: SAVE_BUTTON, borderRadius: SAVE_BUTTON / 2, marginRight: theme.spacing.sm, backgroundColor: theme.colors.surface, alignItems: 'center', justifyContent: 'center' }}>
+            <ShareButton label={`Share ${artist.business_name}`} message={shareMessage(artist.business_name, `/customer/artist/${artist.id}`)} />
+          </View>
+        ) : null}
         {save ? (
           <View style={{ width: SAVE_BUTTON, height: SAVE_BUTTON, borderRadius: SAVE_BUTTON / 2, backgroundColor: theme.colors.surface, alignItems: 'center', justifyContent: 'center' }}>
             <SaveButton name={artist.business_name} saved={save.isSaved(artist.id)} onPress={() => save.toggle(artist.id)} />

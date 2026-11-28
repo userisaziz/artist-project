@@ -15,6 +15,8 @@ import { useProduct } from '../../hooks/shop/shop';
 import { METHOD_LABEL } from '../../utils/shop/cart';
 import { formatPrice } from '../../utils/common/format';
 import { Icon } from '../common/Icon';
+import { ShareButton } from '../common/ShareButton';
+import { shareMessage } from '../../utils/common/share-link';
 
 const LOW_STOCK = 5;
 
@@ -69,6 +71,7 @@ export function ProductDetail({ productId, onOpenCart, onBuyNow, onOpenSeller, s
           </PressableFeedback>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <AppText variant="display" style={{ flex: 1, fontSize: 26, lineHeight: 30, color: theme.colors.heading }}>{p.name}</AppText>
+            <ShareButton label={`Share ${p.name}`} message={shareMessage(`${p.name} by ${p.seller.business_name}`, `/customer/shop/product/${p.id}`)} />
             {save ? <SaveButton name={p.name} saved={save.isSaved(p.id)} onPress={() => save.toggle(p.id)} /> : null}
           </View>
           <AppText variant="caption" style={{ color: theme.colors.textMuted }}>{`${p.category_label} · ${p.sold} sold · ships from ${p.seller.city}`}</AppText>

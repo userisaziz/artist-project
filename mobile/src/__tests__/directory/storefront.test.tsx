@@ -79,6 +79,7 @@ it('shows the artist, their numbers, availability, the most booked package and t
   expect(screen.getByText('640')).toBeTruthy();
   expect(screen.getByText('10m')).toBeTruthy();
   expect(screen.getByText('Replies in')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Share Ayesha Mehendi Art' })).toBeTruthy();
   expect(screen.getByText('Next free: Fri, 23 Oct')).toBeTruthy();
   expect(screen.getByText('Travels 15 km')).toBeTruthy();
   expect(screen.getByText('8 yrs')).toBeTruthy();
@@ -165,6 +166,7 @@ it('the artist’s own preview has no booking and reads nothing from the custome
   expect(await screen.findByText('ID verified')).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Book now' })).toBeNull();
   expect(screen.queryByText('Check availability')).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Share Ayesha Mehendi Art' })).toBeNull();
   expect(send.mock.calls.some(([req]) => req.path.startsWith('/feed'))).toBe(false);
 });
 
