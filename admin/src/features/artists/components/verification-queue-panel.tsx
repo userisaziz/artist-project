@@ -1,4 +1,5 @@
 import { Link } from 'react-router'
+import { GridMessage } from '@/components/console/grid-message'
 import { InitialsAvatar } from '@/components/console/initials-avatar'
 import { Panel } from '@/components/console/panel'
 import { Badge } from '@/components/ui/badge'
@@ -22,7 +23,7 @@ export function VerificationQueuePanel() {
       </div>
       <div className="mt-2">
         {queue.isPending && <Skeleton className="h-32 w-full" />}
-        {queue.isError && <p role="alert" className="py-6 text-[13px] text-destructive">Couldn’t load the queue. {queue.error.message}</p>}
+        {queue.isError && <GridMessage state="error" onRetry={() => { void queue.refetch() }}>Couldn’t load the queue. {queue.error.message}</GridMessage>}
         {queue.isSuccess && artists.length === 0 && <p className="py-6 text-center text-[13px] text-muted-foreground">No artists waiting for review.</p>}
         <ul>
           {artists.map((a) => (

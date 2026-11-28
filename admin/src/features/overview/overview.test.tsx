@@ -50,9 +50,26 @@ it('the Overview city and date range filters go to the URL and the overview requ
   await waitFor(() => expect(calls.some((c) => c.path === '/admin/overview?period=7d&city=Mumbai')).toBe(true))
 })
 
-it('shows an error state when the overview fails to load', async () => {
+it('shows an error state when the overview fails to load, and Retry recovers', async () => {
   db.overrides['/admin/overview'] = () => json(500, { code: 'server_error', message: 'Database unavailable' })
+  const user = userEvent.setup()
   renderSignedIn('/overview')
   // A 500 is retried twice (about 1 s + 2 s, src/lib/query-client.ts) before the error shows.
   expect(await screen.findByText(/Couldn’t load the overview\./, {}, { timeout: 5000 })).toBeInTheDocument()
-})
+
+  delete db.overrides['/admin/overview']
+  await user.click(screen.getByRole('button', { name: 'Retry' }))
+  expect(await screen.findByText('₹42.6L')).toBeInTheDocument()
+  expect(screen.queryByText(/Couldn’t load the overview\./)).not.toBeInTheDocument()
+}, 15_000)
+
+it('the queue preview offers Retry when it fails to load', async () => {
+  db.overrides['/admin/artists'] = () => json(500, { code: 'server_error', message: 'Database unavailable' })
+  const user = userEvent.setup()
+  renderSignedIn('/overview')
+  expect(await screen.findByText(/Couldn’t load the queue\./, {}, { timeout: 5000 })).toBeInTheDocument()
+
+  delete db.overrides['/admin/artists']
+  await user.click(screen.getByRole('button', { name: 'Retry' }))
+  expect(await screen.findByRole('link', { name: /Ayesha Mehendi Art/ })).toBeInTheDocument()
+}, 15_000)

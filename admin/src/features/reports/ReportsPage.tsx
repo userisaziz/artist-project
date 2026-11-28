@@ -3,12 +3,12 @@ import { useSearchParams } from 'react-router'
 import { Download } from 'lucide-react'
 import { FilterChips, type Chip } from '@/components/FilterChips'
 import { PageHeader } from '@/components/PageHeader'
+import { GridMessage } from '@/components/console/grid-message'
 import { GridHeader } from '@/components/console/grid-header'
 import { GridRow } from '@/components/console/grid-row'
 import { KpiTile } from '@/components/console/kpi-tile'
 import { Panel } from '@/components/console/panel'
 import { PanelFooter } from '@/components/console/panel-footer'
-import { PanelToolbar } from '@/components/console/panel-toolbar'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { saveTextFile } from '@/lib/download'
@@ -49,10 +49,14 @@ export function ReportsPage() {
   return (
     <>
       <PageHeader title="Reports" subtitle="On-demand exports for operations and growth." />
-      <PanelToolbar>
+      <div className="flex flex-wrap items-center gap-2">
         <FilterChips chips={PERIODS} value={period} onChange={(next) => setParams({ period: next })} />
-      </PanelToolbar>
-      {summary.isError && !s && <p role="alert" className="text-[13px] text-destructive">Couldn’t load the figures. {summary.error.message}</p>}
+      </div>
+      {summary.isError && !s && (
+        <Panel>
+          <GridMessage state="error" onRetry={() => { void summary.refetch() }}>Couldn’t load the figures. {summary.error.message}</GridMessage>
+        </Panel>
+      )}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <KpiTile label="Bookings" value={s && number.format(s.bookings)} note={bookings.note} tone={bookings.tone} error={summary.isError} />
         <KpiTile label="Completion rate" value={s && percent(s.completion_rate)} note={s && `${number.format(s.completed)} completed`} error={summary.isError} />

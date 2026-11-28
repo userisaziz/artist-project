@@ -1,6 +1,8 @@
 import { useState, type ReactNode } from 'react'
 import { Accent } from '@/components/accent'
+import { GridMessage } from '@/components/console/grid-message'
 import { KpiTile } from '@/components/console/kpi-tile'
+import { Panel } from '@/components/console/panel'
 import { useAuth } from '@/lib/auth-context'
 import { rupees, rupeesShort } from '@/lib/format'
 import { trend } from '@/lib/trend'
@@ -45,7 +47,11 @@ export function OverviewPage({ queuePanel }: OverviewPageProps) {
           {count.format(o.pending_artists)} {o.pending_artists === 1 ? 'artist is' : 'artists are'} waiting for verification and {count.format(o.awaiting_artist)} {o.awaiting_artist === 1 ? 'request is' : 'requests are'} waiting for an artist.
         </p>
       )}
-      {overview.isError && <p role="alert" className="mt-3 text-[13px] text-destructive">Couldn’t load the overview. {overview.error.message}</p>}
+      {overview.isError && (
+        <Panel className="mt-3">
+          <GridMessage state="error" onRetry={() => { void overview.refetch() }}>Couldn’t load the overview. {overview.error.message}</GridMessage>
+        </Panel>
+      )}
 
       <Kpis overview={o} error={overview.isError} />
 

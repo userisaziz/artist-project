@@ -55,4 +55,9 @@ it('says so when the figures can’t load', async () => {
   renderSignedIn('/reports')
 
   expect(await screen.findByRole('alert', {}, { timeout: FIRST_RENDER_MS })).toHaveTextContent('Couldn’t load the figures')
+
+  db.overrides['/admin/reports/summary?period=30d'] = () => json(200, summary())
+  await userEvent.setup().click(screen.getByRole('button', { name: 'Retry' }))
+  expect(await screen.findByText('Bangalore')).toBeInTheDocument()
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
 }, FLOW_TIMEOUT_MS)
