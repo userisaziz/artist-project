@@ -31,6 +31,7 @@ it('shows the booking rules read-only and the live cities', async () => {
 
   expect(await screen.findByText('3 hours to accept a request', {}, { timeout: FIRST_RENDER_MS })).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: /Edit/ })).not.toBeInTheDocument()
+  expect(screen.queryByText('Phase 2')).not.toBeInTheDocument() // no stub tile for payments, which are out of scope
 
   await user.click(screen.getByRole('button', { name: 'Cities' }))
   expect(await screen.findByText('Bangalore')).toBeInTheDocument()

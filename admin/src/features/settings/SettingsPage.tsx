@@ -30,7 +30,7 @@ const CITY_COLUMNS = '2fr 1fr 1fr'
 const number = new Intl.NumberFormat('en-IN')
 const isTab = (value: string | null): value is SettingsTab => TABS.some((t) => t.value === value)
 
-/** Design "Settings", phase 1: booking rules (read-only), cities and team access. Fees and payouts come with payments. */
+/** Design "Settings", phase 1: booking rules (read-only), cities and team access. */
 export function SettingsPage() {
   const [params, setParams] = useSearchParams()
   const raw = params.get('tab')
@@ -48,11 +48,10 @@ export function SettingsPage() {
         subtitle="Booking rules, profile requirements, cities and team access."
         action={tab === 'team' && <Button size="page" onClick={() => setAdding(true)}><UserPlus aria-hidden className="size-4" /> Add admin</Button>}
       />
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
         <KpiTile label="Live cities" value={cities && number.format(cities.filter((c) => c.artists > 0).length)} note={cities && `of ${number.format(cities.length)} open`} error={citiesQuery.isError} />
         <KpiTile label="Team members" value={team && number.format(team.length)} note="Admins" error={teamQuery.isError} />
         <KpiTile label="Payments" value="Direct" note="Paid to artists after the service" />
-        <KpiTile label="Fees & payouts" value="Phase 2" note="With in-app payments" />
       </div>
       <Panel className="flex flex-col">
         <PanelToolbar>
