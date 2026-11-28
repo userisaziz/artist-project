@@ -7,8 +7,7 @@ import { useFonts, PlusJakartaSans_600SemiBold_Italic, PlusJakartaSans_500Medium
 import { ThemeProvider, useTheme } from '../src/core/theme/theme-provider';
 import { AuthProvider, useAuth } from '../src/context/auth/auth-provider';
 import { destination } from '../src/utils/auth/routing';
-import { AppText } from '../src/components/common/AppText';
-import { AppButton } from '../src/components/common/AppButton';
+import { RouteErrorBoundary } from '../src/components/common/RouteErrorBoundary';
 import { SessionUnavailable } from '../src/components/auth/SessionUnavailable';
 import { ToastHost } from '../src/components/common/Toast';
 import { RefetchBar } from '../src/components/common/RefetchBar';
@@ -84,18 +83,7 @@ function Gate() {
   );
 }
 
-// May render outside ThemeProvider; useTheme() then falls back to the light theme via context default.
-export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
-  const theme = useTheme();
-  return (
-    <View style={{ flex: 1, justifyContent: 'center', gap: theme.spacing.lg, padding: theme.spacing.lg, backgroundColor: theme.colors.background }}>
-      <AppText variant="title" style={{ color: theme.colors.textPrimary, textAlign: 'center' }}>Something went wrong</AppText>
-      {/* Metro's console is on a desk, not in the hand holding the phone, so in development the reason goes on
-          the screen too and a crash can be read where it happened. Production keeps the generic line. */}
-      {__DEV__ && error?.message ? (
-        <AppText variant="caption" numberOfLines={6} style={{ color: theme.colors.textMuted, textAlign: 'center' }}>{error.message}</AppText>
-      ) : null}
-      <AppButton label="Try again" onPress={() => { void retry(); }} />
-    </View>
-  );
+// The last line of defence, under no navigator: Try again only. Each area's layout has its own boundary with Go home.
+export function ErrorBoundary(props: ErrorBoundaryProps) {
+  return <RouteErrorBoundary {...props} home={false} />;
 }

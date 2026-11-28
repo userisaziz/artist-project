@@ -18,3 +18,6 @@ export default function CustomerLayout() {
     </BookingFlowProvider>
   );
 }
+
+// A crash in this area stays here, with Try again and Go home (CLAUDE.md §8).
+export { RouteErrorBoundary as ErrorBoundary } from '../../src/components/common/RouteErrorBoundary';
