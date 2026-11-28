@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { PressableFeedback } from '../../src/components/common/PressableFeedback';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -11,6 +11,7 @@ import { useTheme } from '../../src/core/theme/theme-provider';
 import { useAuth } from '../../src/context/auth/auth-provider';
 import { ApiError } from '../../src/core/api/types';
 import { errorMessage } from '../../src/core/api/error-message';
+import { otpFailure, otpFailureMessage } from '../../src/utils/auth/otp-error';
 
 const RESEND_SECONDS = 60;
 
@@ -25,6 +26,10 @@ export default function OtpScreen() {
   const [busy, setBusy] = useState(false);
   const [resending, setResending] = useState(false);
   const [secondsLeft, setSecondsLeft] = useState(RESEND_SECONDS);
+  // What this screen knows about the current code, to tell expired / locked / incorrect apart (see otpFailure).
+  const sentAt = useRef(0);
+  const wrongTries = useRef(0);
+  useEffect(() => { sentAt.current = Date.now(); }, []); // the code was sent just before this screen opened
 
   useEffect(() => {
     if (secondsLeft <= 0) return;
@@ -40,9 +45,13 @@ export default function OtpScreen() {
       await verifyOtp(phone, value); // success → gate flips to (app); nothing to navigate here
     } catch (e) {
       if (e instanceof ApiError && e.code === 'auth_error') {
-        setError('That code is incorrect.');
+        wrongTries.current += 1;
+        const failure = otpFailure(e, { sentAt: sentAt.current, wrongTries: wrongTries.current, now: Date.now() });
+        setError(otpFailureMessage(failure, e, wrongTries.current));
         setShaking(true); // clears + shakes OtpInput; reset below so a repeat failure re-triggers it
         setTimeout(() => setShaking(false), 350);
+      } else if (e instanceof ApiError && e.code === 'rate_limited') {
+        setError(otpFailureMessage('rate_limited', e, wrongTries.current));
       } else {
         setError(errorMessage(e)); // network/server trouble: keep the digits so Verify can retry as-is
       }
@@ -55,6 +64,8 @@ export default function OtpScreen() {
     setResending(true);
     try {
       await requestOtp(phone);
+      sentAt.current = Date.now(); // a new code: fresh lifetime and attempts
+      wrongTries.current = 0;
       setSecondsLeft(RESEND_SECONDS);
       setError(null);
     } catch (e) {
