@@ -11,6 +11,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
+import { ConfirmDialog } from '@/components/confirm-dialog'
 import { CellLabel } from '@/components/console/cell-label'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
@@ -19,9 +20,10 @@ import { GridMessage } from '@/components/console/grid-message'
 import { GridRow } from '@/components/console/grid-row'
 import { Panel } from '@/components/console/panel'
 import { toastError } from '@/lib/notify'
+import { usePendingIds } from '@/lib/use-pending-ids'
 import type { AdminCategory, ServiceTemplate } from '@/lib/types'
 import { ServiceTemplateDialog } from './ServiceTemplateDialog'
-import { useDeleteServiceTemplate, useSaveServiceTemplate, useServiceTemplates } from './queries'
+import { saveTemplateKey, useDeleteServiceTemplate, useSaveServiceTemplate, useServiceTemplates } from './queries'
 
 const COLUMNS = '40px minmax(0,1fr) 64px 56px 72px'
 
@@ -33,12 +35,20 @@ export function ServiceTemplatesPane({ category, subcategory }: { category: Admi
   // null = closed; { template: null } = creating.
   const [dialog, setDialog] = useState<{ template: ServiceTemplate | null } | null>(null)
   const [deleting, setDeleting] = useState<ServiceTemplate | null>(null)
+  const [toggling, setToggling] = useState<ServiceTemplate | null>(null)
+  const pendingIds = usePendingIds(saveTemplateKey)
 
-  const setActive = (t: ServiceTemplate, is_active: boolean) =>
-    save.mutate(
-      { id: t.id, input: { is_active } },
-      { onError: (e) => toastError(e, 'Could not update the service') },
-    )
+  const confirmActive = async () => {
+    if (!toggling) return
+    const is_active = !toggling.is_active
+    try {
+      await save.mutateAsync({ id: toggling.id, input: { is_active } })
+      toast.success(is_active ? `“${toggling.name}” is back on the list` : `“${toggling.name}” is off the list`)
+      setToggling(null)
+    } catch (e) {
+      toastError(e, 'Could not update the service')
+    }
+  }
 
   const confirmDelete = async () => {
     if (!deleting) return
@@ -75,7 +85,7 @@ export function ServiceTemplatesPane({ category, subcategory }: { category: Admi
             {t.description && <div className="text-[11.5px] text-muted-foreground">{t.description}</div>}
           </div>
           <span className="tabular-nums"><CellLabel>Artists</CellLabel>{t.artist_count}</span>
-          <Switch checked={t.is_active} onCheckedChange={(v) => setActive(t, v)} aria-label={`${t.name} active`} />
+          <Switch checked={t.is_active} disabled={pendingIds.has(t.id)} onCheckedChange={() => setToggling(t)} aria-label={`${t.name} active`} />
           <div className="flex justify-end">
             <Button variant="ghost" size="icon-sm" aria-label={`Edit ${t.name}`} onClick={() => setDialog({ template: t })}><Pencil /></Button>
             <Button
@@ -93,6 +103,17 @@ export function ServiceTemplatesPane({ category, subcategory }: { category: Admi
       ))}
 
       <ServiceTemplateDialog open={dialog !== null} subcategory={subcategory} template={dialog?.template ?? null} onClose={() => setDialog(null)} />
+
+      <ConfirmDialog
+        open={toggling !== null}
+        title={toggling?.is_active ? `Take “${toggling.name}” off the list?` : `Put “${toggling?.name ?? ''}” back on the list?`}
+        action={{ label: toggling?.is_active ? 'Deactivate' : 'Activate', pending: !!toggling && pendingIds.has(toggling.id), destructive: toggling?.is_active, onConfirm: () => { void confirmActive() } }}
+        onClose={() => setToggling(null)}
+      >
+        {toggling?.is_active
+          ? `It leaves the ${subcategory.name} list artists pick from.`
+          : `Artists can pick it from the ${subcategory.name} list again.`}
+      </ConfirmDialog>
 
       <AlertDialog open={deleting !== null} onOpenChange={(open) => !open && setDeleting(null)}>
         <AlertDialogContent>

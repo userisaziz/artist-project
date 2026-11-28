@@ -106,6 +106,38 @@ it('delete is disabled with a reason for categories and services in use', async 
   expect(screen.getByRole('menuitem', { name: 'Delete' })).toHaveAttribute('title', 'In use — archive it instead')
 })
 
+it('deactivating a service asks first, then says it is done', async () => {
+  db.categories = [category({ id: 1, name: 'Makeup', child_count: 1 }), category({ id: 2, name: 'Bridal', parent_id: 1, template_count: 1 })]
+  db.templates = [{ id: 100, subcategory_id: 2, name: 'HD Bridal Makeup', description: null, sort_order: 0, is_active: true, artist_count: 3 }]
+  db.overrides['/admin/service-templates/100'] = () => {
+    db.templates = db.templates.map((t) => ({ ...t, is_active: false }))
+    return json(200, db.templates[0])
+  }
+  const user = userEvent.setup()
+  renderSignedIn('/categories?sub=2')
+
+  await user.click(await screen.findByRole('switch', { name: 'HD Bridal Makeup active' }))
+  const confirm = await screen.findByRole('alertdialog', { name: 'Take “HD Bridal Makeup” off the list?' })
+  expect(calls.some((c) => c.path === '/admin/service-templates/100')).toBe(false)
+  await user.click(within(confirm).getByRole('button', { name: 'Deactivate' }))
+  await waitFor(() => expect(calls).toContainEqual({ method: 'PATCH', path: '/admin/service-templates/100', body: { is_active: false } }))
+  expect(await screen.findByText('“HD Bridal Makeup” is off the list')).toBeInTheDocument()
+  await waitFor(() => expect(screen.getByRole('switch', { name: 'HD Bridal Makeup active' })).not.toBeChecked())
+})
+
+it('keeps a service as it was when deactivating fails', async () => {
+  db.categories = [category({ id: 1, name: 'Makeup', child_count: 1 }), category({ id: 2, name: 'Bridal', parent_id: 1, template_count: 1 })]
+  db.templates = [{ id: 100, subcategory_id: 2, name: 'HD Bridal Makeup', description: null, sort_order: 0, is_active: true, artist_count: 3 }]
+  db.overrides['/admin/service-templates/100'] = () => json(409, { code: 'conflict', message: 'Service was changed elsewhere' })
+  const user = userEvent.setup()
+  renderSignedIn('/categories?sub=2')
+
+  await user.click(await screen.findByRole('switch', { name: 'HD Bridal Makeup active' }))
+  await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Deactivate' }))
+  expect(await screen.findByText(/Service was changed elsewhere/)).toBeInTheDocument()
+  expect(screen.getByRole('switch', { name: 'HD Bridal Makeup active', hidden: true })).toBeChecked()
+})
+
 it('shows catalog KPIs and archives a category from its row menu', async () => {
   db.categories = [
     category({ id: 1, name: 'Mehendi', artist_count: 12, service_count: 30, child_count: 2, status: 'active' }),
@@ -128,6 +160,9 @@ it('shows catalog KPIs and archives a category from its row menu', async () => {
   await user.click(screen.getByRole('button', { name: 'All 2' }))
 
   await user.click(screen.getByRole('button', { name: 'More actions for Mehendi' }))
+  // Artists use it, so the backend won't take it back to draft: the menu says so instead of failing.
+  expect(await screen.findByRole('menuitem', { name: 'Move to draft' })).toHaveAttribute('aria-disabled', 'true')
+  expect(screen.getByRole('menuitem', { name: 'Move to draft' })).toHaveAttribute('title', 'Artists use it — archive it instead')
   await user.click(await screen.findByRole('menuitem', { name: 'Archive' }))
   // Archiving is confirmed first, with the artists it affects.
   const confirm = await screen.findByRole('alertdialog', { name: 'Archive “Mehendi”?' })

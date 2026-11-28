@@ -55,9 +55,13 @@ function useInvalidateTemplates() {
     ])
 }
 
+/** Mutation key, so template rows can tell which ones have a save in flight (usePendingIds). */
+export const saveTemplateKey = ['admin', 'service-templates', 'save'] as const
+
 export function useSaveServiceTemplate() {
   const invalidate = useInvalidateTemplates()
   return useMutation({
+    mutationKey: saveTemplateKey,
     mutationFn: ({ id, input }: { id?: number; input: Partial<ServiceTemplateInput> }) =>
       id === undefined
         ? api<ServiceTemplate>('/admin/service-templates', { method: 'POST', body: input })
