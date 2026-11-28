@@ -1,4 +1,4 @@
-import type { AdminBooking, AdminCategory, AdminKyc, AdminOverview, AdminReview, ArtistDetail, CustomServiceItem, ServiceTemplate, User } from '@/lib/types'
+import type { AdminBooking, AdminCategory, AdminKyc, AdminOverview, AdminReview, ArtistDetail, CustomServiceItem, Photo, ServiceTemplate, User } from '@/lib/types'
 import { API_URL } from '@/lib/api'
 import type { AdminBroadcast, BroadcastFilters, BroadcastPreviewOut, BroadcastSegment } from '@/features/broadcasts/types'
 import type { AdminNotification } from '@/features/notifications/types'
@@ -32,6 +32,11 @@ export function artist(overrides: Partial<ArtistDetail> = {}): ArtistDetail {
     ...overrides,
   }
 }
+
+export const photo = (id: string): Photo => ({
+  id, key: `artists/u-1/portfolio/${id}.jpg`, width: 1200, height: 1500,
+  thumb_url: `https://fake.storage/${id}-thumb.jpg`, card_url: `https://fake.storage/${id}-card.jpg`, full_url: `https://fake.storage/${id}.jpg`,
+})
 
 export const category = (overrides: Partial<AdminCategory> & Pick<AdminCategory, 'id' | 'name'>): AdminCategory => ({
   slug: overrides.name.toLowerCase(), sort_order: 0, status: 'active', parent_id: null,
@@ -180,6 +185,13 @@ function route(method: string, path: string, body: any): Response {
   }
   if (method === 'POST' && path === `/admin/artists/${db.artist.id}/reject`) {
     db.artist = { ...db.artist, status: 'rejected', rejection_reason: body.reason }
+    return json(200, db.artist)
+  }
+  // Portfolio moderation: answers with the artist's updated detail, like GET /admin/artists/{id}.
+  const removedPhoto = path.match(new RegExp(`^/admin/artists/${db.artist.id}/photos/([^/]+)$`))
+  if (method === 'DELETE' && removedPhoto) {
+    if (!db.artist.photos.some((p) => p.id === removedPhoto[1])) return json(404, { code: 'not_found', message: 'Photo not found' })
+    db.artist = { ...db.artist, photos: db.artist.photos.filter((p) => p.id !== removedPhoto[1]) }
     return json(200, db.artist)
   }
   if (method === 'POST' && path === `/admin/artists/${db.artist.id}/kyc/reveal`) {

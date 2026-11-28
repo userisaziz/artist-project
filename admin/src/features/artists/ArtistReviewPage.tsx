@@ -15,14 +15,15 @@ import { ApiError } from '@/lib/api'
 import { dateTime } from '@/lib/format'
 import { toastError } from '@/lib/notify'
 import { PATHS } from '@/lib/paths'
-import type { AdminCategory, ArtistDetail } from '@/lib/types'
+import type { AdminCategory, ArtistDetail, Photo } from '@/lib/types'
 import { IdentityPanel } from './components/identity-panel'
 import { KycChecklist } from './components/kyc-checklist'
 import { PortfolioGrid } from './components/portfolio-grid'
+import { RemovePhotoDialog } from './components/remove-photo-dialog'
 import { RequirementsCard } from './components/requirements-card'
 import { ServicesList } from './components/services-list'
 import type { Viewing } from './components/viewing'
-import { useArtist, useReviewArtist, useSuspension } from './queries'
+import { useArtist, useRemovePhoto, useReviewArtist, useSuspension } from './queries'
 import { ARTIST_STATUS } from './status'
 
 /** The design's KYC review: checklist, the evidence in tabs, and the decision column. */
@@ -36,6 +37,8 @@ export function ArtistReviewPage({ categories }: ArtistReviewPageProps) {
   const artist = useArtist(id)
   const review = useReviewArtist(id)
   const suspension = useSuspension(id)
+  const removePhoto = useRemovePhoto(id)
+  const [removing, setRemoving] = useState<Photo | null>(null)
   const [rejecting, setRejecting] = useState(false)
   const [suspending, setSuspending] = useState(false)
   const [confirming, setConfirming] = useState<'approve' | 'reinstate' | null>(null)
@@ -87,6 +90,17 @@ export function ArtistReviewPage({ categories }: ArtistReviewPageProps) {
     }
   }
 
+  const confirmRemove = async (reason: string | null) => {
+    if (!removing) return
+    try {
+      await removePhoto.mutateAsync({ photoId: removing.id, reason })
+      toast.success(`Photo removed from ${a.business_name}’s portfolio`)
+      setRemoving(null)
+    } catch (e) {
+      toastError(e)
+    }
+  }
+
   return (
     <div className="flex flex-col">
       <nav aria-label="Breadcrumb" className="text-[12.5px] text-muted-foreground">
@@ -129,7 +143,7 @@ export function ArtistReviewPage({ categories }: ArtistReviewPageProps) {
             <TabsContent value="identity" className="mt-3 flex">
               <IdentityPanel key={a.id} artistId={a.id} kyc={a.kyc} onView={setViewing} onExpired={() => { void artist.refetch() }} />
             </TabsContent>
-            <TabsContent value="portfolio" className="mt-3"><PortfolioGrid photos={a.photos} onView={setViewing} /></TabsContent>
+            <TabsContent value="portfolio" className="mt-3"><PortfolioGrid photos={a.photos} onView={setViewing} onRemove={setRemoving} /></TabsContent>
             <TabsContent value="services" className="mt-3"><ServicesList services={a.services} placeOf={placeOf} /></TabsContent>
           </Tabs>
         </Panel>
@@ -189,6 +203,14 @@ export function ArtistReviewPage({ categories }: ArtistReviewPageProps) {
         pending={suspension.isPending}
         onClose={() => setSuspending(false)}
         onSubmit={(reason) => { void changeSuspension({ action: 'suspend', reason }) }}
+      />
+
+      <RemovePhotoDialog
+        photo={removing}
+        name={a.business_name}
+        pending={removePhoto.isPending}
+        onClose={() => setRemoving(null)}
+        onConfirm={(reason) => { void confirmRemove(reason) }}
       />
 
       <Dialog open={viewing !== null} onOpenChange={(open) => !open && setViewing(null)}>

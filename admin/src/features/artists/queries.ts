@@ -100,6 +100,22 @@ export function useReviewArtist(id: string) {
   })
 }
 
+/**
+ * Takes a portfolio photo down (moderation). The optional reason is shown to the artist; the server answers
+ * with the artist's updated detail.
+ */
+export function useRemovePhoto(id: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ photoId, reason }: { photoId: string; reason: string | null }) =>
+      api<ArtistDetail>(`/admin/artists/${id}/photos/${photoId}`, { method: 'DELETE', body: { reason } }),
+    onSuccess: (artist) => {
+      queryClient.setQueryData(artistKeys.detail(id), artist)
+      return queryClient.invalidateQueries({ queryKey: artistKeys.all })
+    },
+  })
+}
+
 /** Logged by the server. Not a query or a mutation on purpose: the full number lives only in the caller's component state. */
 export function revealAadhaar(id: string) {
   return api<{ aadhaar_number: string }>(`/admin/artists/${id}/kyc/reveal`, { method: 'POST' })

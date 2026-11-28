@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event'
 import App from '@/App'
 import { createQueryClient } from '@/lib/query-client'
-import { KYC, artist, calls, category, db, installFakeBackend, json } from '@/test/fake-backend'
+import { KYC, artist, calls, category, db, installFakeBackend, json, photo } from '@/test/fake-backend'
 import { renderSignedIn } from '@/test/render-app'
 
 beforeEach(() => {
@@ -197,4 +197,34 @@ it('the approve dialog warns when the location is missing', async () => {
   await user.click(await screen.findByRole('button', { name: 'Approve & publish' }))
   expect(await screen.findByRole('alertdialog')).toHaveTextContent('Their location (area and pincode) is missing')
   expect(within(screen.getByLabelText('Location and profile')).getByText('Pincode').nextElementSibling).toHaveTextContent('—')
+})
+
+it('removes a portfolio photo with an optional reason, after confirming', async () => {
+  db.artist = artist({ status: 'approved', photos: [photo('p-1'), photo('p-2')] })
+  const user = userEvent.setup()
+  renderSignedIn('/artists/a-1')
+  await user.click(await screen.findByRole('tab', { name: 'Portfolio (2)' }))
+  await user.click(screen.getByRole('button', { name: 'Remove photo 2' }))
+  const dialog = await screen.findByRole('dialog', { name: /Remove this photo/ })
+  expect(calls.some((c) => c.method === 'DELETE')).toBe(false) // nothing is sent until confirmed
+  await user.type(within(dialog).getByLabelText('Reason (optional)'), 'Shows another artist’s work')
+  await user.click(within(dialog).getByRole('button', { name: 'Remove photo' }))
+  expect(await screen.findByRole('tab', { name: 'Portfolio (1)' })).toBeInTheDocument()
+  expect(calls).toContainEqual({ method: 'DELETE', path: '/admin/artists/a-1/photos/p-2', body: { reason: 'Shows another artist’s work' } })
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+})
+
+it('keeps the photo and the dialog open when removing fails', async () => {
+  db.artist = artist({ photos: [photo('p-1')] })
+  db.overrides['/admin/artists/a-1/photos/p-1'] = () => json(409, { code: 'conflict', message: 'Photo is in use' })
+  const user = userEvent.setup()
+  renderSignedIn('/artists/a-1')
+  await user.click(await screen.findByRole('tab', { name: 'Portfolio (1)' }))
+  await user.click(screen.getByRole('button', { name: 'Remove photo 1' }))
+  const dialog = await screen.findByRole('dialog', { name: /Remove this photo/ })
+  await user.click(within(dialog).getByRole('button', { name: 'Remove photo' }))
+  await waitFor(() => expect(calls).toContainEqual({ method: 'DELETE', path: '/admin/artists/a-1/photos/p-1', body: { reason: null } }))
+  expect(await screen.findByText('Photo is in use')).toBeInTheDocument()
+  expect(screen.getByRole('dialog', { name: /Remove this photo/ })).toBeInTheDocument()
+  expect(screen.getByRole('tab', { name: 'Portfolio (1)', hidden: true })).toBeInTheDocument() // behind the open dialog
 })
