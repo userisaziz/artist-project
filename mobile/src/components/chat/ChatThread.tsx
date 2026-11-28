@@ -53,7 +53,7 @@ export function ChatThread({ side, conversationId }: ChatThreadProps) {
   return (
     <KeyboardAvoider style={{ backgroundColor: theme.colors.background }}>
       <View style={{ paddingTop: insets.top + theme.spacing.sm, backgroundColor: theme.colors.surface }}>
-        <ChatHeader conversation={conversation.data} />
+        <ChatHeader conversation={conversation.data} side={side} />
       </View>
       <View style={{ flex: 1 }}>
         {messages.isPending ? <LoadingView label="Loading messages" /> : null}
