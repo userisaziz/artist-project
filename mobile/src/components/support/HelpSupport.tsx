@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppText, Accent } from '../common/AppText';
@@ -14,10 +14,18 @@ import type { ReportableBooking } from '../../types/support/support';
 
 const SENT = 'Sent. We usually reply within 2 hours.';
 
-interface HelpSupportProps { side: SupportSide; bookings: ReportableBooking[]; onOpenTicket: (id: string) => void }
+interface HelpSupportProps {
+  side: SupportSide;
+  bookings: ReportableBooking[];
+  onOpenTicket: (id: string) => void;
+  /** Report about this booking (opened from "Get help" on it). */
+  initialBookingId?: string;
+  /** Under the booking choices: their loading/error state or "Show more". */
+  bookingsFooter?: ReactNode;
+}
 
 /** Design "Help & support": common questions, report a problem, and the person's tickets. */
-export function HelpSupport({ side, bookings, onOpenTicket }: HelpSupportProps) {
+export function HelpSupport({ side, bookings, onOpenTicket, initialBookingId, bookingsFooter }: HelpSupportProps) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const tickets = useMyTickets();
@@ -38,7 +46,7 @@ export function HelpSupport({ side, bookings, onOpenTicket }: HelpSupportProps) 
       {FAQ[side].map((f) => <FaqItem key={f.question} question={f.question} answer={f.answer} />)}
 
       <AppText variant="caption" style={section}>REPORT A PROBLEM</AppText>
-      <ReportProblemForm side={side} bookings={bookings} onSent={() => setSent(true)} />
+      <ReportProblemForm side={side} bookings={bookings} onSent={() => setSent(true)} initialBookingId={initialBookingId} bookingsFooter={bookingsFooter} />
       {sent ? <AppText variant="caption" accessibilityLiveRegion="polite" style={{ color: theme.colors.confirmedInk, marginTop: 8 }}>{SENT}</AppText> : null}
 
       <AppText variant="caption" style={section}>YOUR TICKETS</AppText>

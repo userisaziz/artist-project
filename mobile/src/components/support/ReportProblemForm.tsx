@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { TextInput, View } from 'react-native';
 import { AppButton } from '../common/AppButton';
 import { AppText } from '../common/AppText';
@@ -13,12 +13,20 @@ const DETAILS_MAX = 500;
 const ACCOUNT = 'account';
 
 /** Design "Report a problem": what it's about (a recent booking or the account), what happened, details. */
-interface ReportProblemFormProps { side: SupportSide; bookings: ReportableBooking[]; onSent: (ticket: SupportTicket) => void }
+interface ReportProblemFormProps {
+  side: SupportSide;
+  bookings: ReportableBooking[];
+  onSent: (ticket: SupportTicket) => void;
+  /** Picked to start with (the booking "Get help" was tapped on). */
+  initialBookingId?: string;
+  /** Under the choices: the bookings' loading or error state, or "Show more bookings" (supplied by the route). */
+  bookingsFooter?: ReactNode;
+}
 
-export function ReportProblemForm({ side, bookings, onSent }: ReportProblemFormProps) {
+export function ReportProblemForm({ side, bookings, onSent, initialBookingId, bookingsFooter }: ReportProblemFormProps) {
   const theme = useTheme();
   const report = useReportProblem();
-  const [about, setAbout] = useState<string | null>(null); // a booking id, or 'account'
+  const [about, setAbout] = useState<string | null>(initialBookingId ?? null); // a booking id, or 'account'
   const [issue, setIssue] = useState<string | null>(null);
   const [details, setDetails] = useState('');
   const topic = about === ACCOUNT ? 'account' : 'booking';
@@ -50,6 +58,7 @@ export function ReportProblemForm({ side, bookings, onSent }: ReportProblemFormP
         {bookings.map((b) => <Chip key={b.id} label={b.label} selected={about === b.id} onPress={() => pickAbout(b.id)} />)}
         <Chip label="My account" selected={about === ACCOUNT} onPress={() => pickAbout(ACCOUNT)} />
       </View>
+      {bookingsFooter}
       {about ? (
         <>
           <AppText variant="label" style={{ color: theme.colors.textPrimary }}>What happened?</AppText>
