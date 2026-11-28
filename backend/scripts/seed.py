@@ -20,7 +20,7 @@ from typing import Any, NamedTuple
 from botocore.exceptions import ClientError
 from sqlalchemy import func, select
 
-from app.artist.constants import PricingUnit
+from app.artist.constants import PricingUnit, QuantityUnit
 from app.artist.models import (
     ArtistDayOff,
     ArtistProfile,
@@ -1835,7 +1835,8 @@ async def seed_bookings(
                 BookingStatus.declined,
             ):
                 raise ValueError(f"{row.tag}: a made_to_order service is quoted, not requested")
-            if row.guests != 1 and item.pricing_unit != PricingUnit.per_person:
+            per_person = item.pricing_unit == PricingUnit.per_unit and item.quantity_unit == QuantityUnit.person
+            if row.guests != 1 and not per_person:
                 raise ValueError(f"{row.tag}: “{row.service}” is priced as a package, not per person")
             fields = service_rules.scoped(catalog_fields.FieldScope.booking)
             answers = catalog_fields.validate_values(fields, row.answers)
@@ -1856,6 +1857,7 @@ async def seed_bookings(
                     price_paise=item.price_paise * row.guests + sum(line.line_paise for line in lines),
                     addons=lines,
                     quantity=row.guests,
+                    quantity_unit=item.quantity_unit if item.pricing_unit == PricingUnit.per_unit else None,
                     answers=tuple(catalog_fields.answer_snapshot(fields, answers)),
                 ),
             )
