@@ -16,6 +16,8 @@ interface ConfirmAction {
   pending: boolean
   onConfirm: () => void
   destructive?: boolean
+  /** Blocks the decision outright (the body says why); the admin can still cancel. */
+  disabled?: boolean
 }
 
 interface ConfirmDialogProps {
@@ -38,7 +40,7 @@ export function ConfirmDialog({ open, title, children, action, onClose }: Confir
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel disabled={action.pending}>Cancel</AlertDialogCancel>
-          <AlertDialogAction variant={action.destructive ? 'destructive' : 'default'} disabled={action.pending} onClick={action.onConfirm}>
+          <AlertDialogAction variant={action.destructive ? 'destructive' : 'default'} disabled={action.pending || action.disabled} onClick={action.onConfirm}>
             {action.pending ? 'Saving…' : action.label}
           </AlertDialogAction>
         </AlertDialogFooter>

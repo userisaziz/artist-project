@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router'
 import { RotateCw } from 'lucide-react'
 import { toast } from 'sonner'
@@ -149,10 +149,13 @@ export function ArtistReviewPage({ categories }: ArtistReviewPageProps) {
       <ConfirmDialog
         open={confirming === 'approve'}
         title={`Approve and publish ${a.business_name}?`}
-        action={{ label: 'Approve & publish', pending: review.isPending, onConfirm: () => { void decide({ action: 'approve' }) } }}
+        action={{ label: 'Approve & publish', pending: review.isPending, disabled: a.kyc === null, onConfirm: () => { void decide({ action: 'approve' }) } }}
         onClose={() => setConfirming(null)}
       >
-        Their profile and services go live to every customer straight away, and they can start taking bookings.
+        {a.kyc === null
+          ? <span className="font-semibold text-destructive">No Aadhaar on file. An artist can’t be approved without identity proof — reject with a note asking them to add their Aadhaar.</span>
+          : 'Their profile and services go live to every customer straight away, and they can start taking bookings.'}
+        {!hasLocation(a) && <span className="mt-2 block font-semibold text-destructive">Their location (area and pincode) is missing, so customers nearby won’t find them.</span>}
       </ConfirmDialog>
 
       <ConfirmDialog
@@ -209,23 +212,26 @@ interface DecisionColumnProps {
 }
 
 function DecisionColumn({ artist: a, owner, pending, onApprove, onReject, onSuspend, onReinstate }: DecisionColumnProps) {
-  const details = [
+  const account: [string, ReactNode][] = [
     ['Name', owner],
     ['Phone', a.owner.phone],
     ['Email', a.owner.email ?? '—'],
     ['Reviewed', dateTime(a.reviewed_at)],
-  ] as const
+  ]
+  const profile: [string, ReactNode][] = [
+    ['Locality', a.locality ?? '—'],
+    ['Pincode', a.pincode ?? '—'],
+    ['Address', a.address_line ?? '—'],
+    ['Map pin', <MapPin key="pin" latitude={a.latitude} longitude={a.longitude} />],
+    ['Experience', a.experience_years === null ? '—' : `${a.experience_years} ${a.experience_years === 1 ? 'year' : 'years'}`],
+    ['Languages', a.languages.join(', ') || '—'],
+  ]
   return (
     <Panel className="flex flex-col gap-2.5 p-3.5">
       <h2 className="text-[13px] font-bold">Account</h2>
-      <dl className="space-y-2 text-[12.5px]">
-        {details.map(([label, value]) => (
-          <div key={label} className="flex justify-between gap-4">
-            <dt className="text-muted-foreground">{label}</dt>
-            <dd className="text-right font-semibold">{value}</dd>
-          </div>
-        ))}
-      </dl>
+      <DetailList label="Account" rows={account} />
+      <h2 className="mt-1 text-[13px] font-bold">Location &amp; profile</h2>
+      <DetailList label="Location and profile" rows={profile} />
       {a.bio && (
         <div className="rounded-xl bg-row-hover p-2.5 text-[12.5px] leading-normal whitespace-pre-line">
           <b>About</b><br />{a.bio}
@@ -237,6 +243,7 @@ function DecisionColumn({ artist: a, owner, pending, onApprove, onReject, onSusp
           <Button className="h-11 rounded-xl text-sm font-semibold" onClick={onApprove} disabled={pending}>
             {pending ? 'Saving…' : 'Approve & publish'}
           </Button>
+          {a.kyc === null && <p className="text-center text-[11.5px] text-destructive">Needs Aadhaar on file before it can be approved.</p>}
           <Button variant="outline" className="h-10 rounded-xl text-[13px] font-semibold text-destructive" onClick={onReject} disabled={pending}>
             Reject
           </Button>
@@ -253,5 +260,32 @@ function DecisionColumn({ artist: a, owner, pending, onApprove, onReject, onSusp
         </Button>
       )}
     </Panel>
+  )
+}
+
+/** The backend accepts a submission only with an area and a pincode. */
+const hasLocation = (a: ArtistDetail) => a.area_id !== null && Boolean(a.pincode)
+
+function DetailList({ label, rows }: { label: string; rows: [string, ReactNode][] }) {
+  return (
+    <dl aria-label={label} className="space-y-2 text-[12.5px]">
+      {rows.map(([term, value]) => (
+        <div key={term} className="flex justify-between gap-4">
+          <dt className="shrink-0 text-muted-foreground">{term}</dt>
+          <dd className="min-w-0 text-right font-semibold break-words">{value}</dd>
+        </div>
+      ))}
+    </dl>
+  )
+}
+
+/** Coordinates as text with a link to OpenStreetMap (free, no key), or a dash when the artist dropped no pin. */
+function MapPin({ latitude, longitude }: { latitude: number | null; longitude: number | null }) {
+  if (latitude === null || longitude === null) return '—'
+  const href = `https://www.openstreetmap.org/?mlat=${latitude}&mlon=${longitude}#map=17/${latitude}/${longitude}`
+  return (
+    <a href={href} target="_blank" rel="noreferrer" className="text-primary hover:text-primary-hover">
+      {latitude.toFixed(5)}, {longitude.toFixed(5)} <span className="sr-only">(open in maps)</span>
+    </a>
   )
 }

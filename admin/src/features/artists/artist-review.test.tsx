@@ -100,15 +100,17 @@ it('Reveal POSTs to the reveal endpoint and shows the full number without cachin
   expect(JSON.stringify(cached)).not.toContain('234123412346')
 })
 
-it('says "No Aadhaar on file" when there is none, and Approve still works', async () => {
+it('says "No Aadhaar on file" when there is none, and the approve dialog warns and blocks approval', async () => {
   db.artist = artist({ kyc: null })
   const user = userEvent.setup()
   renderSignedIn('/artists/a-1')
   expect(await screen.findByText('No Aadhaar on file')).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Reveal' })).not.toBeInTheDocument()
   await user.click(screen.getByRole('button', { name: 'Approve & publish' }))
-  await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Approve & publish' }))
-  expect(await screen.findByText('Approved')).toBeInTheDocument()
+  const confirm = await screen.findByRole('alertdialog')
+  expect(confirm).toHaveTextContent('No Aadhaar on file. An artist can’t be approved without identity proof')
+  expect(within(confirm).getByRole('button', { name: 'Approve & publish' })).toBeDisabled()
+  expect(calls.some((c) => c.path.endsWith('/approve'))).toBe(false)
 })
 
 it('refetches the detail once when the card links have expired', async () => {
@@ -173,4 +175,26 @@ it('the checklist flags a missing location and missing Aadhaar', async () => {
   await screen.findByRole('region', { name: 'KYC checklist' })
   expect(requiredItem('Location')).toHaveTextContent('missing')
   expect(requiredItem('Aadhaar on file')).toHaveTextContent('missing')
+})
+
+it('shows where the artist works, their experience and languages, with a map link for the pin', async () => {
+  db.artist = artist({ address_line: '12 CMH Road', latitude: 12.97839, longitude: 77.64083, experience_years: 6, languages: ['Kannada', 'English'] })
+  renderSignedIn('/artists/a-1')
+  const profile = await screen.findByLabelText('Location and profile')
+  const value = (term: string) => within(profile).getByText(term).nextElementSibling as HTMLElement
+  expect(value('Locality')).toHaveTextContent('Indiranagar')
+  expect(value('Pincode')).toHaveTextContent('560038')
+  expect(value('Address')).toHaveTextContent('12 CMH Road')
+  expect(value('Experience')).toHaveTextContent('6 years')
+  expect(value('Languages')).toHaveTextContent('Kannada, English')
+  expect(within(profile).getByRole('link', { name: /12\.97839, 77\.64083/ })).toHaveAttribute('href', 'https://www.openstreetmap.org/?mlat=12.97839&mlon=77.64083#map=17/12.97839/77.64083')
+})
+
+it('the approve dialog warns when the location is missing', async () => {
+  db.artist = artist({ area_id: null, pincode: null, locality: null })
+  const user = userEvent.setup()
+  renderSignedIn('/artists/a-1')
+  await user.click(await screen.findByRole('button', { name: 'Approve & publish' }))
+  expect(await screen.findByRole('alertdialog')).toHaveTextContent('Their location (area and pincode) is missing')
+  expect(within(screen.getByLabelText('Location and profile')).getByText('Pincode').nextElementSibling).toHaveTextContent('—')
 })
