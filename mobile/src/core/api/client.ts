@@ -55,9 +55,19 @@ function toApiError(res: TransportResponse): ApiError {
   const code = typeof j.code === 'string' ? j.code : null;
   // FastAPI's own errors carry `detail` instead of {code, message}: a string (HTTPException) or a list (422 schema).
   const detail = typeof j.detail === 'string' ? j.detail : firstFieldMessage(j.detail);
-  if (!code && res.status === 422) return new ApiError('validation_error', detail || 'Invalid request', 422);
+  const field = firstFieldName(j.detail);
+  if (!code && res.status === 422) return new ApiError('validation_error', detail || 'Invalid request', 422, { field });
   const message = typeof j.message === 'string' ? j.message : detail;
-  return new ApiError(code ?? 'server_error', message || 'Something went wrong. Please try again.', res.status);
+  return new ApiError(code ?? 'server_error', message || 'Something went wrong. Please try again.', res.status, { field });
+}
+
+/** The field the first Pydantic error is about: the last name in its `loc` (["body", "email"] → "email"). */
+function firstFieldName(detail: unknown): string | null {
+  if (!Array.isArray(detail)) return null;
+  const first: unknown = detail[0];
+  if (typeof first !== 'object' || first === null || !('loc' in first) || !Array.isArray(first.loc)) return null;
+  const name: unknown = first.loc.findLast((part: unknown) => typeof part === 'string' && part !== 'body');
+  return typeof name === 'string' ? name : null;
 }
 
 /** First Pydantic field message, minus its "Value error, " prefix; null for anything that is not that shape. */

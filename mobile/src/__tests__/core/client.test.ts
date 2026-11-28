@@ -32,7 +32,12 @@ describe('error mapping', () => {
     }));
     const p = request('/auth/otp/request', { phone: '123' });
     await expect(p).rejects.toBeInstanceOf(ApiError);
-    await expect(p).rejects.toMatchObject({ code: 'validation_error', status: 422, message: 'phone must be E.164 format, e.g. +15550001111' });
+    await expect(p).rejects.toMatchObject({ code: 'validation_error', status: 422, message: 'phone must be E.164 format, e.g. +15550001111', field: 'phone' });
+  });
+
+  it('names the field of the app’s own validation_error body, so a form can place it', async () => {
+    send.mockResolvedValue(reply(422, { code: 'validation_error', message: 'value is not a valid email address', detail: [{ loc: ['body', 'email'], msg: 'value is not a valid email address' }] }));
+    await expect(request('/users/me', {})).rejects.toMatchObject({ code: 'validation_error', field: 'email' });
   });
 
   it('keeps the backend {code, message} contract for domain errors', async () => {

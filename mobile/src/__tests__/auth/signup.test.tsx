@@ -1,6 +1,8 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { ThemeProvider } from '../../core/theme/theme-provider';
 import SignupScreen from '../../../app/(onboarding)/signup';
+import { ApiError } from '../../core/api/types';
+import { BAD_EMAIL } from '../../utils/auth/email';
 
 const mockSignup = jest.fn();
 const mockSignOut = jest.fn();
@@ -35,7 +37,7 @@ it('sends the birthday in the format the API wants, once it is a real adult date
     last_name: null,
     date_of_birth: '1995-04-12',
     email: null,
-    whatsapp_booking_updates: true,
+    whatsapp_booking_updates: false, // an opt-in, off until chosen
   }));
 });
 
@@ -57,4 +59,45 @@ it('the chevron leaves the account, because there is no OTP screen behind this o
   await fireEvent.press(screen.getByRole('button', { name: 'Back' }));
 
   expect(mockSignOut).toHaveBeenCalled();
+});
+
+const fillValid = async () => {
+  await fireEvent.changeText(screen.getByLabelText('First name'), 'Asha');
+  await fireEvent.changeText(screen.getByLabelText('Date of birth'), '12041995');
+};
+
+it('WhatsApp updates are a visible choice, off until the person turns them on', async () => {
+  mockSignup.mockResolvedValue(undefined);
+  await wrap();
+  const toggle = screen.getByLabelText('Booking updates on WhatsApp');
+  expect(toggle.props.value).toBe(false);
+
+  await fillValid();
+  await fireEvent(toggle, 'valueChange', true);
+  await fireEvent.press(continueButton());
+
+  await waitFor(() => expect(mockSignup).toHaveBeenCalledWith(expect.objectContaining({ whatsapp_booking_updates: true })));
+});
+
+it('puts a server validation error under the field it is about', async () => {
+  await wrap();
+  await fillValid();
+
+  // The server's age rule carries no field: its wording places it under the date of birth, not the email.
+  mockSignup.mockRejectedValueOnce(new ApiError('validation_error', 'You must be at least 18 years old to continue', 422));
+  await fireEvent.press(continueButton());
+  expect(await screen.findByText('You must be at least 18 years old to continue')).toBeTruthy();
+  expect(screen.queryByText(BAD_EMAIL)).toBeNull();
+
+  mockSignup.mockRejectedValueOnce(new ApiError('validation_error', 'value is not a valid email address', 422, { field: 'email' }));
+  await fireEvent.press(continueButton());
+  expect(await screen.findByText(BAD_EMAIL)).toBeTruthy();
+});
+
+it('an error it cannot place shows as a general message', async () => {
+  mockSignup.mockRejectedValue(new ApiError('server_error', 'The server is having a moment.', 500));
+  await wrap();
+  await fillValid();
+  await fireEvent.press(continueButton());
+  expect(await screen.findByText('The server is having a moment.')).toBeTruthy();
 });
