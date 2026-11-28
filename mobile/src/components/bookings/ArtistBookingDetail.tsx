@@ -20,6 +20,7 @@ import { formatWhen } from '../../utils/common/time';
 import { formatMaybePrice, formatPrice } from '../../utils/common/format';
 import { openDirections } from '../../utils/common/maps';
 import { amountToCollect } from '../../utils/bookings/pricing';
+import { confirmComplete } from '../../utils/bookings/confirm-complete';
 import type { Booking } from '../../types/bookings/bookings';
 import { AddonLines } from './AddonLines';
 import { AnswerList } from '../catalog/AnswerList';
@@ -106,7 +107,7 @@ export function ArtistBookingDetail({ bookingId, onMessage, isOpeningChat }: Art
               label="Mark completed"
               disabled={now < Date.parse(b.start_at)}
               loading={busy}
-              onPress={() => { void run(b.id, { kind: 'complete' }); }}
+              onPress={() => confirmComplete(name, () => { void run(b.id, { kind: 'complete' }); })}
             />
           ) : null}
           {errors[b.id] ? <AppText variant="caption" style={{ color: theme.colors.error }}>{errors[b.id]}</AppText> : null}

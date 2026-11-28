@@ -14,6 +14,8 @@ import { useChatOpener } from '../../../src/hooks/chat/chat';
 import { AgendaRow } from '../../../src/components/bookings/AgendaRow';
 import type { ArtistBookingScope, Booking } from '../../../src/types/bookings/bookings';
 import { usePullToRefresh } from '../../../src/hooks/common/use-pull-to-refresh';
+import { confirmComplete } from '../../../src/utils/bookings/confirm-complete';
+import { customerName } from '../../../src/utils/bookings/status';
 
 const EMPTY: Record<ArtistBookingScope, string> = {
   requests: 'No requests waiting for you.',
@@ -57,7 +59,7 @@ export default function ArtistBookings() {
       );
     }
     const complete = scope === 'upcoming'
-      ? { enabled: now >= Date.parse(item.start_at), busy: busyId === item.id, error: errors[item.id], onPress: () => { void run(item.id, { kind: 'complete' }); } }
+      ? { enabled: now >= Date.parse(item.start_at), busy: busyId === item.id, error: errors[item.id], onPress: () => confirmComplete(customerName(item.customer), () => { void run(item.id, { kind: 'complete' }); }) }
       : undefined;
     return <AgendaRow booking={item} showDate complete={complete} onPress={() => openBooking(item.id)} />;
   };

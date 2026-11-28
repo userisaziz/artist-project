@@ -1,6 +1,6 @@
 import type { ReactElement } from 'react';
-import { Linking } from 'react-native';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { Alert, Linking } from 'react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider } from '../../core/theme/theme-provider';
 import { transport } from '../../core/api/client';
@@ -78,6 +78,41 @@ it('falls back to the browser when no maps app takes the link, and says so when 
   expect(opened).toHaveBeenLastCalledWith(expect.stringContaining('https://www.google.com/maps/search/'));
   await waitFor(() => expect(currentToast()).toMatchObject({ tone: 'error', title: 'Couldn’t open maps' }));
   opened.mockRestore();
+});
+
+type AlertButton = { text?: string; onPress?: () => void };
+const pressInAlert = (alert: jest.SpyInstance, text: string) =>
+  (alert.mock.calls.at(-1)?.[2] as AlertButton[]).find((b) => b.text === text)?.onPress?.();
+
+it('asks before marking a booking completed', async () => {
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+  const complete = jest.fn(() => ({ status: 200, json: bookingFixture({ start_at: '2020-01-01T05:30:00Z', status: 'completed' }) }));
+  serve({ [DETAIL]: { status: 200, json: bookingFixture({ start_at: '2020-01-01T05:30:00Z' }) }, 'POST /artists/me/bookings/b-1/complete': complete });
+  await wrap(<ArtistBookingDetail bookingId="b-1" onMessage={jest.fn()} isOpeningChat={false} />);
+
+  await fireEvent.press(await screen.findByRole('button', { name: 'Mark completed' }));
+  expect(alert).toHaveBeenCalledWith('Mark this booking completed?', expect.stringContaining('Priya Sharma'), expect.any(Array));
+  await act(async () => { pressInAlert(alert, 'Not yet'); });
+  expect(complete).not.toHaveBeenCalled();
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Mark completed' }));
+  await act(async () => { pressInAlert(alert, 'Mark completed'); });
+  await waitFor(() => expect(complete).toHaveBeenCalledTimes(1));
+  alert.mockRestore();
+});
+
+it('shows why a confirmed completion failed', async () => {
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+  serve({
+    [DETAIL]: { status: 200, json: bookingFixture({ start_at: '2020-01-01T05:30:00Z' }) },
+    'POST /artists/me/bookings/b-1/complete': { status: 409, json: { code: 'conflict', message: 'This booking was cancelled' } },
+  });
+  await wrap(<ArtistBookingDetail bookingId="b-1" onMessage={jest.fn()} isOpeningChat={false} />);
+
+  await fireEvent.press(await screen.findByRole('button', { name: 'Mark completed' }));
+  await act(async () => { pressInAlert(alert, 'Mark completed'); });
+  expect(await screen.findByText('This booking was cancelled')).toBeTruthy();
+  alert.mockRestore();
 });
 
 it('accepts a request from its page', async () => {
