@@ -1,27 +1,29 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
-import { PressableFeedback } from '../../../src/components/common/PressableFeedback';
+import { PressableFeedback } from '../../src/components/common/PressableFeedback';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { AppText } from '../../../src/components/common/AppText';
-import { Avatar } from '../../../src/components/common/Avatar';
-import { Segmented } from '../../../src/components/common/Segmented';
-import { StatusPill } from '../../../src/components/common/StatusPill';
-import { EmptyView, ErrorView, LoadingView } from '../../../src/components/common/StateViews';
-import { useTheme } from '../../../src/core/theme/theme-provider';
-import { useCustomerBookings } from '../../../src/hooks/bookings/bookings';
-import { STATUS_PILL } from '../../../src/utils/bookings/status';
-import { formatWhen } from '../../../src/utils/common/time';
-import type { Booking, CustomerBookingScope } from '../../../src/types/bookings/bookings';
-import { usePullToRefresh } from '../../../src/hooks/common/use-pull-to-refresh';
+import { AppText } from '../../src/components/common/AppText';
+import { Avatar } from '../../src/components/common/Avatar';
+import { BackHeader } from '../../src/components/common/BackHeader';
+import { Segmented } from '../../src/components/common/Segmented';
+import { StatusPill } from '../../src/components/common/StatusPill';
+import { EmptyView, ErrorView, LoadingView } from '../../src/components/common/StateViews';
+import { useTheme } from '../../src/core/theme/theme-provider';
+import { useCustomerBookings } from '../../src/hooks/bookings/bookings';
+import { STATUS_PILL } from '../../src/utils/bookings/status';
+import { formatWhen } from '../../src/utils/common/time';
+import type { Booking, CustomerBookingScope } from '../../src/types/bookings/bookings';
+import { usePullToRefresh } from '../../src/hooks/common/use-pull-to-refresh';
 
 const SCOPES: { key: CustomerBookingScope; label: string }[] = [
   { key: 'upcoming', label: 'Upcoming' },
   { key: 'past', label: 'Past' },
 ];
 
-// Spec §2 Bookings tab: Upcoming / Past, each card with its status pill; reviewable past bookings get "Review".
+// Profile → My bookings, pushed above the tabs so Back returns to Profile: Upcoming / Past, each card with its
+// status pill; reviewable past bookings get "Rate it".
 export default function CustomerBookings() {
   const theme = useTheme();
   const router = useRouter();
@@ -32,9 +34,9 @@ export default function CustomerBookings() {
   const items = list.data?.pages.flatMap((p) => p.items) ?? [];
 
   return (
-    <View style={{ flex: 1, backgroundColor: theme.colors.background, paddingTop: insets.top + theme.spacing.md }}>
+    <View style={{ flex: 1, backgroundColor: theme.colors.background, paddingTop: insets.top + theme.spacing.sm }}>
       <View style={{ paddingHorizontal: theme.spacing.md, gap: 12 }}>
-        <AppText variant="display" style={{ fontSize: 30, lineHeight: 34, color: theme.colors.heading }}>Bookings</AppText>
+        <BackHeader title="My bookings" />
         <Segmented options={SCOPES} value={scope} onChange={setScope} />
       </View>
       <FlashList

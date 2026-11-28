@@ -48,7 +48,7 @@ export default function CustomerProfile() {
 
       <View style={{ marginTop: 24, borderRadius: 18, borderWidth: 1, borderColor: theme.colors.separator, paddingHorizontal: 14 }}>
         <MenuRow label="Edit profile" onPress={() => router.push('/customer/account')} />
-        <MenuRow label="My bookings" onPress={() => router.navigate('/customer/bookings')} />
+        <MenuRow label="My bookings" onPress={() => router.push('/customer/bookings')} />
         <MenuRow label="My orders" onPress={() => router.push('/customer/shop/orders')} />
         <MenuRow label="My quotes" onPress={() => router.push('/customer/enquiries')} />
         <MenuRow label="Saved" onPress={() => router.push('/customer/saved')} />
