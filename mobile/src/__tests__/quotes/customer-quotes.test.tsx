@@ -161,6 +161,18 @@ describe('an enquiry', () => {
     expect(onAccept).toHaveBeenCalled();
   });
 
+  it('messages or opens the artist', async () => {
+    serve({ 'GET /enquiries/e-1': QUOTED });
+    const onMessageArtist = jest.fn();
+    const onViewArtist = jest.fn();
+    await wrap(<CustomerEnquiryDetail enquiryId="e-1" onAccept={jest.fn()} onOpenBooking={jest.fn()} onMessageArtist={onMessageArtist} onViewArtist={onViewArtist} />);
+
+    await fireEvent.press(await screen.findByRole('button', { name: 'Message artist' }));
+    expect(onMessageArtist).toHaveBeenCalled();
+    await fireEvent.press(screen.getByRole('button', { name: 'View artist' }));
+    expect(onViewArtist).toHaveBeenCalled();
+  });
+
   it('withdraws after confirming', async () => {
     serve({
       'GET /enquiries/e-1': QUOTED,

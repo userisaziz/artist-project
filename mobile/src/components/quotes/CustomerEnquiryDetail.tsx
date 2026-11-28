@@ -20,10 +20,15 @@ interface CustomerEnquiryDetailProps {
   /** Opens Accept & pick a time. */
   onAccept: () => void;
   onOpenBooking: (bookingId: string) => void;
+  /** Opens (or starts) the chat with the artist; `messaging` while it opens. */
+  onMessageArtist?: () => void;
+  messaging?: boolean;
+  /** The artist's storefront. */
+  onViewArtist?: () => void;
 }
 
 /** What the customer asked, the artist's quote (accept or withdraw), or how it ended. */
-export function CustomerEnquiryDetail({ enquiryId, onAccept, onOpenBooking }: CustomerEnquiryDetailProps) {
+export function CustomerEnquiryDetail({ enquiryId, onAccept, onOpenBooking, onMessageArtist, messaging = false, onViewArtist }: CustomerEnquiryDetailProps) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const enquiry = useEnquiry(enquiryId);
@@ -50,6 +55,12 @@ export function CustomerEnquiryDetail({ enquiryId, onAccept, onOpenBooking }: Cu
           <StatusPill label={pill.label} tone={pill.tone} />
         </View>
       </View>
+      {onMessageArtist || onViewArtist ? (
+        <View style={{ flexDirection: 'row', gap: theme.spacing.sm }}>
+          {onMessageArtist ? <View style={{ flex: 1 }}><AppButton label="Message artist" variant="secondary" loading={messaging} onPress={onMessageArtist} /></View> : null}
+          {onViewArtist ? <View style={{ flex: 1 }}><AppButton label="View artist" variant="outline" onPress={onViewArtist} /></View> : null}
+        </View>
+      ) : null}
       <EnquiryAsk enquiry={e} />
       {e.status === 'open' ? <AppText variant="body" style={{ color: theme.colors.textSecondary }}>{`Waiting for ${e.artist.business_name} to send a quote.`}</AppText> : null}
       {e.quote ? (
