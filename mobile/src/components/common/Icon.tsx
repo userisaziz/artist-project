@@ -1,6 +1,7 @@
 import { View, type ColorValue } from 'react-native';
 import {
   ArrowLeftRight,
+  ArrowRight,
   ArrowUpDown,
   BadgeCheck,
   Bell,
@@ -42,6 +43,7 @@ import { useTheme } from '../../core/theme/theme-provider';
 // The app's icons (lucide), behind one design-system component so features never import the library.
 const ICONS = {
   'arrow-left-right': ArrowLeftRight,
+  'arrow-right': ArrowRight,
   bell: Bell,
   bookmark: Bookmark,
   brush: Brush,

@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import Svg, { Path } from 'react-native-svg';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppText, Accent } from '../../src/components/common/AppText';
@@ -11,6 +10,7 @@ import { useAuth } from '../../src/context/auth/auth-provider';
 import { useArtistProfile } from '../../src/hooks/artist-onboarding/artist-onboarding';
 import { useArtistFlow } from '../../src/context/artist-onboarding/flow-context';
 import { Icon } from '../../src/components/common/Icon';
+import { ReviewMark } from '../../src/components/artist-onboarding/ReviewMark';
 import { errorMessage } from '../../src/core/api/error-message';
 
 // Atelier hi-fi "onbDone": the review timeline. A rejection shows the admin's reason and "Edit and resubmit" instead.
@@ -46,10 +46,7 @@ export default function InReviewScreen() {
   return (
     <LinearGradient colors={[theme.colors.washTop, theme.colors.surface]} locations={[0, 0.6]} style={{ flex: 1 }}>
       <View style={{ flex: 1, paddingTop: insets.top + 64, paddingHorizontal: 24, paddingBottom: insets.bottom + 24 }}>
-        <Svg width={56} height={36} viewBox="0 0 28 18" fill="none" stroke={theme.colors.accent} strokeWidth={1.2} strokeLinecap="round" strokeLinejoin="round" style={{ alignSelf: 'center' }}>
-          <Path d="M14 9C10 3 3 1 2 5s5 7 12 4zM14 9c4-6 11-8 12-4s-5 7-12 4z" />
-          <Path d="M13 10l-3 7M15 10l3 7" />
-        </Svg>
+        <ReviewMark />
         <AppText variant="display" style={{ fontSize: 34, lineHeight: 36, letterSpacing: -0.85, color: theme.colors.heading, textAlign: 'center', marginTop: 18 }}>
           {rejected ? 'Your profile needs ' : 'Your profile is '}<Accent light color={theme.colors.brand}>{rejected ? 'a few changes' : suspended ? 'paused' : 'in review'}</Accent>
         </AppText>

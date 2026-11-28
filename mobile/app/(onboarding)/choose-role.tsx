@@ -5,7 +5,6 @@ import { Image } from 'expo-image';
 import type { ImageContentPosition } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
-import Svg, { Path } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppText, Accent } from '../../src/components/common/AppText';
 import { useTheme } from '../../src/core/theme/theme-provider';
@@ -164,9 +163,7 @@ function RoleCard({ tone, image, imagePosition, tag, title, cta, busy, disabled,
               {busy ? (
                 <BrushLoader tone={dark ? 'brand' : 'onBrand'} />
               ) : (
-                <Svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke={dark ? theme.colors.brandInk : white} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-                  <Path d="M5 12h14M13 6l6 6-6 6" />
-                </Svg>
+                <Icon name="arrow-right" size={18} color={dark ? theme.colors.brandInk : white} />
               )}
             </View>
             <AppText variant="label" style={{ fontSize: 13.5, fontFamily: theme.typography.eyebrow.fontFamily, color: dark ? white : theme.colors.brandInk }}>{cta}</AppText>
