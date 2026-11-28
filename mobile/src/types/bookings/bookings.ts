@@ -53,7 +53,8 @@ export interface Booking {
   /** The customer's answers to the booking fields, as asked. */
   answers: FieldAnswer[];
   artist: { id: string; business_name: string; photo_url: string | null; city: string };
-  customer: { id: string; first_name: string | null; last_name: string | null };
+  /** avatar_url: the customer's photo, null without one (older servers leave it out). */
+  customer: { id: string; first_name: string | null; last_name: string | null; avatar_url?: string | null };
   subtotal_paise: number;
   platform_fee_paise: number;
   total_paise: number;

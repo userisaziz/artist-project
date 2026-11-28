@@ -55,7 +55,7 @@ export function RequestCard({ booking, now, busy, error, onAccept, onDecline, on
         onPress={onOpen}
         style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14 }}
       >
-        <Avatar uri={null} name={name} size={46} />
+        <Avatar uri={booking.customer.avatar_url} name={name} size={46} />
         <View style={{ flex: 1 }}>
           <AppText variant="subtitle" style={{ fontSize: 15, color: theme.colors.textPrimary }}>{name}</AppText>
           <AppText variant="caption" style={{ color: theme.colors.textMuted }}>{booking.code}</AppText>

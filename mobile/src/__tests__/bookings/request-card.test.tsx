@@ -36,3 +36,11 @@ it('stops offering Accept and Decline once the request has expired', async () =>
   expect(screen.queryByRole('button', { name: /^Decline/ })).toBeNull();
   expect(screen.getByText(/expired before it was answered/)).toBeTruthy();
 });
+
+it('shows the customer’s photo when the server sends one, and the initial otherwise', async () => {
+  const view = await render(card(bookingFixture({ status: 'requested', customer: { id: 'c1', first_name: 'Priya', last_name: 'Sharma', avatar_url: 'https://cdn.example/priya.jpg' } })));
+  expect(screen.queryByText('P')).toBeNull();
+
+  await view.rerender(card(priya));
+  expect(screen.getByText('P')).toBeTruthy();
+});

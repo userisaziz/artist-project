@@ -73,7 +73,7 @@ export function ArtistBookingDetail({ bookingId, onMessage, isOpeningChat }: Art
       ) : (
         <>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-            <Avatar uri={null} name={name} size={52} />
+            <Avatar uri={b.customer.avatar_url} name={name} size={52} />
             <AppText variant="subtitle" style={{ flex: 1, color: theme.colors.textPrimary }}>{name}</AppText>
           </View>
           <Card>

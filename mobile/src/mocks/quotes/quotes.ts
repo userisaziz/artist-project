@@ -28,7 +28,7 @@ export function enquiryFixture(overrides: Partial<Enquiry> = {}): Enquiry {
     also_services: [],
     created_at: '2030-11-01T05:00:00Z',
     artist: { id: 'a1', business_name: 'Ayesha Mehendi Art', photo_url: null, city: 'Bangalore' },
-    customer: { first_name: 'Priya', last_name: 'Sharma' },
+    customer: { first_name: 'Priya', last_name: 'Sharma', avatar_url: null },
     quote: null,
     decline_reason: null,
     booking_id: null,

@@ -36,7 +36,8 @@ export interface Enquiry {
   also_services: { id: string; name: string }[];
   created_at: string;
   artist: { id: string; business_name: string; photo_url: string | null; city: string };
-  customer: { first_name: string | null; last_name: string | null };
+  /** avatar_url: the customer's photo, null without one (older servers leave it out). */
+  customer: { first_name: string | null; last_name: string | null; avatar_url?: string | null };
   quote: EnquiryQuote | null;
   decline_reason: string | null;
   booking_id: string | null;

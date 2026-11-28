@@ -17,7 +17,7 @@ export function bookingFixture(overrides: Partial<Booking> = {}): Booking {
     quantity_unit: null,
     answers: [],
     artist: { id: 'a1', business_name: 'Ayesha Mehendi Art', photo_url: null, city: 'Bangalore' },
-    customer: { id: 'c1', first_name: 'Priya', last_name: 'Sharma' },
+    customer: { id: 'c1', first_name: 'Priya', last_name: 'Sharma', avatar_url: null },
     subtotal_paise: 550000,
     platform_fee_paise: 0,
     total_paise: 550000,

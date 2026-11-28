@@ -42,7 +42,7 @@ export function ArtistEnquiryDetail({ enquiryId, onOpenBooking }: ArtistEnquiryD
     <ScrollView keyboardShouldPersistTaps="handled" style={{ flex: 1, backgroundColor: theme.colors.background }} contentContainerStyle={[frame, { paddingBottom: insets.bottom + theme.spacing.xl, gap: 16 }]}>
       <BackHeader title="Enquiry" />
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-        <Avatar uri={null} name={name} size={52} />
+        <Avatar uri={e.customer.avatar_url} name={name} size={52} />
         <View style={{ flex: 1, gap: 4 }}>
           <AppText variant="subtitle" style={{ color: theme.colors.textPrimary }}>{name}</AppText>
           <StatusPill label={pill.label} tone={pill.tone} />
