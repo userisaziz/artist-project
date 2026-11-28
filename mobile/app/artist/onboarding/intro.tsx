@@ -10,6 +10,7 @@ import { useAuth } from '../../../src/context/auth/auth-provider';
 import { Icon } from '../../../src/components/common/Icon';
 import { useState } from 'react';
 import { errorMessage } from '../../../src/core/api/error-message';
+import { confirmSignOut } from '../../../src/utils/auth/confirm-sign-out';
 
 const ARTIST_PHOTO = require('../../../assets/hero/role-artist.webp');
 const WELCOME_PHOTO = require('../../../assets/hero/welcome.webp');
@@ -40,11 +41,12 @@ export default function IntroScreen() {
   };
   return (
     <View style={{ flex: 1, backgroundColor: theme.colors.washTop, paddingTop: insets.top + 12, paddingHorizontal: 24, paddingBottom: insets.bottom + 16 }}>
-      {/* The role is already chosen, so there is nothing to go back to: the close button signs out, like Back on sign-up. */}
+      {/* The role is already chosen, so there is nothing to go back to: the close button signs out after asking, like
+          Back on sign-up. */}
       <PressableFeedback
         accessibilityRole="button"
         accessibilityLabel="Sign out"
-        onPress={() => { void signOut(); }}
+        onPress={() => confirmSignOut(signOut)}
         style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: theme.colors.surface, alignItems: 'center', justifyContent: 'center' }}
       >
         <Icon name="close" size={18} />

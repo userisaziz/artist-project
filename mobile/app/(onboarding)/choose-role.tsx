@@ -14,6 +14,7 @@ import { errorMessage } from '../../src/core/api/error-message';
 import { Icon } from '../../src/components/common/Icon';
 import { Logo } from '../../src/components/common/Logo';
 import { PressableFeedback } from '../../src/components/common/PressableFeedback';
+import { confirmSignOut } from '../../src/utils/auth/confirm-sign-out';
 
 const CUSTOMER_PHOTO = require('../../assets/hero/role-customer.webp'); // design's role-client.jpg
 const ARTIST_PHOTO = require('../../assets/hero/role-artist.webp');     // design's role-creator.jpg
@@ -43,10 +44,11 @@ export default function ChooseRoleScreen() {
   };
 
   // The gate arrives here with a redirect, so `/signup` is unmounted behind its guard and a replace to it would
-  // be a silent no-op. With no history to pop, the only real way out is to leave the account, as on Your details.
+  // be a silent no-op. With no history to pop, the only real way out is to leave the account (after asking), as on
+  // Your details.
   const back = () => {
     if (router.canGoBack()) router.back();
-    else void signOut();
+    else confirmSignOut(signOut);
   };
 
   return (

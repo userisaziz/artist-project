@@ -9,6 +9,7 @@ import { useAuth } from '../../src/context/auth/auth-provider';
 import { errorMessage } from '../../src/core/api/error-message';
 import { BAD_EMAIL, isValidOptionalEmail } from '../../src/utils/auth/email';
 import { signupErrorField } from '../../src/utils/auth/signup-error';
+import { confirmSignOut } from '../../src/utils/auth/confirm-sign-out';
 import { formatDateOfBirth, readDateOfBirth } from '../../src/utils/auth/date-of-birth';
 
 // Atelier hi-fi "Your details" (v4): first/last name side by side, date of birth, optional email, the WhatsApp opt-in
@@ -52,11 +53,11 @@ export default function SignupScreen() {
     }
   };
 
-  // The number is already verified, so there is no OTP to go back to: the chevron signs out ("not you?"),
+  // The number is already verified, so there is no OTP to go back to: the chevron signs out ("not you?") after asking,
   // and the one way forward is Continue.
   return (
     <FormScreen
-      onBack={() => { void signOut(); }}
+      onBack={() => confirmSignOut(signOut)}
       step={3}
       footer={(
         <View>

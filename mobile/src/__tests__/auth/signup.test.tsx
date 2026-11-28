@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { Alert } from 'react-native';
 import { ThemeProvider } from '../../core/theme/theme-provider';
 import SignupScreen from '../../../app/(onboarding)/signup';
 import { ApiError } from '../../core/api/types';
@@ -11,6 +12,10 @@ jest.mock('../../context/auth/auth-provider', () => ({
 }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
 
+type AlertButton = { text?: string; onPress?: () => void };
+/** Presses the dialog button labelled `text` in the most recent Alert. */
+const pressAlertButton = (alert: jest.SpyInstance, text: string) =>
+  (alert.mock.calls.at(-1)?.[2] as AlertButton[]).find((b) => b.text === text)?.onPress?.();
 const wrap = () => render(<ThemeProvider><SignupScreen /></ThemeProvider>);
 const continueButton = () => screen.getByRole('button', { name: 'Continue' });
 
@@ -53,12 +58,19 @@ it('refuses a minor before the network, in the server’s own words', async () =
   expect(mockSignup).not.toHaveBeenCalled();
 });
 
-it('the chevron leaves the account, because there is no OTP screen behind this one', async () => {
+it('the chevron leaves the account, because there is no OTP screen behind this one, but asks first', async () => {
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
   await wrap();
 
   await fireEvent.press(screen.getByRole('button', { name: 'Back' }));
+  expect(alert.mock.calls[0][1]).toMatch(/You’ll be signed out/);
+  expect(mockSignOut).not.toHaveBeenCalled();
 
+  pressAlertButton(alert, 'Stay');
+  expect(mockSignOut).not.toHaveBeenCalled();
+  pressAlertButton(alert, 'Sign out');
   expect(mockSignOut).toHaveBeenCalled();
+  alert.mockRestore();
 });
 
 const fillValid = async () => {

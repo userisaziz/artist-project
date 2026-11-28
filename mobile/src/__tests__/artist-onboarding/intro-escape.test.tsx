@@ -1,3 +1,4 @@
+import { Alert } from 'react-native';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { ThemeProvider } from '../../core/theme/theme-provider';
 import { ApiError } from '../../core/api/types';
@@ -45,12 +46,17 @@ it('says what failed when the escape does not, and stays on the screen', async (
   expect(browseButton()).toBeTruthy();
 });
 
-it('still signs out from the close button', async () => {
+it('still signs out from the close button, once the artist confirms', async () => {
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
   mockChooseRole.mockResolvedValue(undefined);
   await wrap();
 
   await fireEvent.press(screen.getByRole('button', { name: 'Sign out' }));
+  expect(mockSignOut).not.toHaveBeenCalled();
+  const buttons = alert.mock.calls[0][2] as { text?: string; onPress?: () => void }[];
+  buttons.find((b) => b.text === 'Sign out')?.onPress?.();
 
   expect(mockSignOut).toHaveBeenCalled();
   expect(mockChooseRole).not.toHaveBeenCalled();
+  alert.mockRestore();
 });
