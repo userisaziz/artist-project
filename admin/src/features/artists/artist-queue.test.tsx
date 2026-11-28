@@ -12,6 +12,14 @@ it('marks an artist who edited an approved profile as a re-review', async () => 
   expect(screen.getByText('Re-review')).toBeInTheDocument()
 })
 
+it('shows services and photos as plain counts: both are optional at submission', async () => {
+  db.artist = artist({ services: [], photos: [] })
+  renderSignedIn('/artists')
+  expect(await screen.findByText('Services 0')).toBeInTheDocument()
+  expect(screen.getByText('Photos 0')).toBeInTheDocument()
+  expect(screen.queryByText(/✕/)).not.toBeInTheDocument()
+})
+
 it('a first submission has no re-review mark', async () => {
   renderSignedIn('/artists')
   expect(await screen.findByText('Ayesha Mehendi Art')).toBeInTheDocument()

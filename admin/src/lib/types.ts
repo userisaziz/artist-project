@@ -148,7 +148,16 @@ export interface ArtistDetail {
   status: ArtistStatus
   business_name: string
   city: string
+  /** Where the artist works from: an area of the city, its pincode, and an optional street address and map pin. */
+  area_id: number | null
+  locality: string | null
+  pincode: string | null
+  address_line: string | null
+  latitude: number | null
+  longitude: number | null
   bio: string | null
+  experience_years: number | null
+  languages: string[]
   photo_url: string | null
   categories: { id: number; slug: string; name: string }[]
   services: Service[]

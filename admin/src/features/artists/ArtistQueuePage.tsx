@@ -37,13 +37,13 @@ export function ArtistQueuePage() {
     <>
       <PageHeader
         title={<>Verification <Accent>queue</Accent></>}
-        subtitle="Check each artist’s profile, services and portfolio before they go live."
+        subtitle="Check each artist’s identity, location and categories before they go live. Services and portfolio are optional."
       />
       <Panel className="flex flex-col">
         <PanelToolbar>
           <FilterChips tone="primary" chips={TABS} value={status} onChange={(value) => setParams({ status: value })} />
         </PanelToolbar>
-        <GridHeader columns={COLUMNS} labels={['Artist', 'Category', 'City', 'Checks', 'Submitted', 'Status', '']} />
+        <GridHeader columns={COLUMNS} labels={['Artist', 'Category', 'City', 'Extras', 'Submitted', 'Status', '']} />
         {queue.isPending && <GridMessage state="loading" />}
         {queue.isError && <GridMessage state="error" onRetry={() => { void queue.refetch() }}>Couldn’t load artists. {queue.error.message}</GridMessage>}
         {queue.isSuccess && rows.length === 0 && <GridMessage state="empty">{TABS.find((t) => t.value === status)?.empty}</GridMessage>}
@@ -65,7 +65,8 @@ export function ArtistQueuePage() {
 }
 
 function QueueRow({ artist: a }: { artist: ArtistSummary }) {
-  const checks = [
+  // Services and portfolio are optional at submission, so they read as counts, not passes and fails.
+  const extras = [
     { label: 'Services', n: a.service_count },
     { label: 'Photos', n: a.photo_count },
   ]
@@ -80,9 +81,9 @@ function QueueRow({ artist: a }: { artist: ArtistSummary }) {
       <span className="truncate">{a.categories.join(', ') || '—'}</span>
       <span className="truncate">{a.city}</span>
       <div className="flex flex-wrap gap-1">
-        {checks.map((c) => (
-          <Badge key={c.label} variant={c.n > 0 ? 'success' : 'danger'} className="px-[7px] py-0.5 text-[11px]">
-            {c.n > 0 ? '✓' : '✕'} {c.label} {c.n}
+        {extras.map((c) => (
+          <Badge key={c.label} variant="neutral" className="px-[7px] py-0.5 text-[11px]">
+            {c.label} {c.n}
           </Badge>
         ))}
       </div>

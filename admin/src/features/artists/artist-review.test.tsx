@@ -150,3 +150,27 @@ it('the review page shows Category › Subcategory and marks custom and pending 
   expect(within(row('Glitter mehendi')).getByText('Pending review')).toBeInTheDocument()
   expect(within(row('Old custom')).getByText('Mehendi')).toBeInTheDocument() // older rows point at the top-level category
 })
+
+const checklist = () => screen.getByRole('region', { name: 'KYC checklist' })
+const requiredItem = (label: string) => within(within(checklist()).getByRole('list', { name: 'Required' })).getByText(label).closest('li') as HTMLElement
+
+it('the checklist requires categories, a location and Aadhaar, and counts the optional extras neutrally', async () => {
+  db.artist = artist({ photos: [], services: [], photo_url: null })
+  renderSignedIn('/artists/a-1')
+  await screen.findByRole('region', { name: 'KYC checklist' })
+  expect(requiredItem('Location')).toHaveTextContent('Indiranagar · 560038')
+  expect(requiredItem('Location')).toHaveTextContent('done')
+  expect(requiredItem('Aadhaar on file')).toHaveTextContent('done')
+  expect(requiredItem('Categories')).toHaveTextContent('Mehendi')
+  expect(within(checklist()).queryByText('Phone verified')).not.toBeInTheDocument() // no such field in the API
+  expect(within(checklist()).getAllByText('none yet')).toHaveLength(4) // photo, services, portfolio, about: optional, never failing
+  expect(within(checklist()).queryAllByText('missing')).toHaveLength(0)
+})
+
+it('the checklist flags a missing location and missing Aadhaar', async () => {
+  db.artist = artist({ area_id: null, locality: null, pincode: null, kyc: null })
+  renderSignedIn('/artists/a-1')
+  await screen.findByRole('region', { name: 'KYC checklist' })
+  expect(requiredItem('Location')).toHaveTextContent('missing')
+  expect(requiredItem('Aadhaar on file')).toHaveTextContent('missing')
+})

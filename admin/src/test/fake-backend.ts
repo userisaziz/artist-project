@@ -24,6 +24,7 @@ export const KYC: AdminKyc = {
 export function artist(overrides: Partial<ArtistDetail> = {}): ArtistDetail {
   return {
     id: 'a-1', status: 'pending', business_name: 'Ayesha Mehendi Art', city: 'Bangalore', bio: null, photo_url: null,
+    area_id: 7, locality: 'Indiranagar', pincode: '560038', address_line: null, latitude: null, longitude: null, experience_years: null, languages: [],
     categories: [{ id: 1, slug: 'mehendi', name: 'Mehendi' }],
     services: [{ id: 's-1', category_id: 1, subcategory_id: 1, template_id: null, name: 'Bridal Classic', price_paise: 550000, duration_minutes: 180, description: null, status: 'approved', rejection_reason: null }],
     photos: [], kyc: KYC, rejection_reason: null, submitted_at: '2026-10-10T09:41:00Z', reviewed_at: null,
