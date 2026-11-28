@@ -8,6 +8,8 @@ export const feedAdminKeys = {
   all: ['admin', 'feed'] as const,
   list: (view: FeedView) => ['admin', 'feed', 'list', view] as const,
   summary: ['admin', 'feed', 'summary'] as const,
+  /** Mutation key, so rows can tell which posts have an action in flight (usePendingIds). */
+  action: ['admin', 'feed', 'action'] as const,
 }
 
 export function useAdminPosts(view: FeedView) {
@@ -28,14 +30,16 @@ export function useFeedSummary() {
   return useQuery({ queryKey: feedAdminKeys.summary, queryFn: () => api<FeedSummary>('/admin/feed/summary') })
 }
 
-type PostAction = { kind: 'moderate'; decision: Decision } | { kind: 'feature'; on: boolean }
+/** `note` (hide/remove): kept with the post for the team; omitted leaves any earlier note as it is. */
+type PostAction = { kind: 'moderate'; decision: Decision; note?: string } | { kind: 'feature'; on: boolean }
 
 export function usePostAction() {
   const queryClient = useQueryClient()
   return useMutation({
+    mutationKey: feedAdminKeys.action,
     mutationFn: ({ id, action }: { id: string; action: PostAction }) =>
       action.kind === 'moderate'
-        ? api<AdminPost>(`/admin/feed/posts/${id}/moderate`, { method: 'POST', body: { decision: action.decision } })
+        ? api<AdminPost>(`/admin/feed/posts/${id}/moderate`, { method: 'POST', body: action.note ? { decision: action.decision, note: action.note } : { decision: action.decision } })
         : api<AdminPost>(`/admin/feed/posts/${id}/feature`, { method: action.on ? 'POST' : 'DELETE' }),
     onSettled: () => queryClient.invalidateQueries({ queryKey: feedAdminKeys.all }),
   })

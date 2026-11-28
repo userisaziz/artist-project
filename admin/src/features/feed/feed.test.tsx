@@ -55,6 +55,51 @@ it('removes a post only after confirming', async () => {
   await waitFor(() => expect(calls).toContainEqual({ method: 'POST', path: '/admin/feed/posts/p-1/moderate', body: { decision: 'remove' } }))
 }, FLOW_TIMEOUT_MS)
 
+it('hides a post after previewing it, with a reason, and keeps the dialog until the server answers', async () => {
+  const user = userEvent.setup()
+  let release = () => {}
+  const held = new Promise<void>((resolve) => { release = resolve })
+  db.overrides['/admin/feed/posts?view=all&limit=20'] = () => json(200, { items: [post()], next_cursor: null })
+  db.overrides['/admin/feed/posts/p-1/moderate'] = async () => { await held; return json(200, post({ moderation: 'hidden' })) }
+  renderSignedIn('/feed')
+
+  await user.click(await screen.findByRole('button', { name: 'Hide' }, { timeout: FIRST_RENDER_MS }))
+  const dialog = await screen.findByRole('alertdialog', { name: 'Hide this post?' })
+  const preview = within(dialog).getByRole('figure', { name: 'Post preview' })
+  expect(within(preview).getByText('Priya’s bridal set')).toBeInTheDocument()
+  expect(within(preview).getByText(/2 open reports/)).toBeInTheDocument()
+  await user.type(within(dialog).getByLabelText('Reason (optional)'), 'Shows a phone number')
+  await user.click(within(dialog).getByRole('button', { name: 'Hide' }))
+
+  await waitFor(() => expect(calls).toContainEqual({ method: 'POST', path: '/admin/feed/posts/p-1/moderate', body: { decision: 'hide', note: 'Shows a phone number' } }))
+  expect(within(dialog).getByRole('button', { name: 'Saving…' })).toBeDisabled()
+  release()
+  await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
+}, FLOW_TIMEOUT_MS)
+
+it('keeps the dialog open when a takedown fails', async () => {
+  const user = userEvent.setup()
+  db.overrides['/admin/feed/posts?view=all&limit=20'] = () => json(200, { items: [post()], next_cursor: null })
+  db.overrides['/admin/feed/posts/p-1/moderate'] = () => json(409, { code: 'conflict', message: 'This post was already removed' })
+  renderSignedIn('/feed')
+
+  await user.click(await screen.findByRole('button', { name: 'Remove' }, { timeout: FIRST_RENDER_MS }))
+  const dialog = await screen.findByRole('alertdialog')
+  await user.click(within(dialog).getByRole('button', { name: 'Remove' }))
+  expect(await screen.findByText('This post was already removed')).toBeInTheDocument()
+  expect(screen.getByRole('alertdialog')).toBeInTheDocument()
+}, FLOW_TIMEOUT_MS)
+
+it('can’t feature another post once every slot is taken', async () => {
+  db.overrides['/admin/feed/summary'] = () => json(200, { ...summary, counts: { ...summary.counts, featured: 12 } })
+  db.overrides['/admin/feed/posts?view=all&limit=20'] = () => json(200, { items: [post({ report_count: 0 }), post({ id: 'p-2', text: 'Featured one', featured: true, report_count: 0 })], next_cursor: null })
+  renderSignedIn('/feed')
+
+  expect(await screen.findByText('12 / 12', {}, { timeout: FIRST_RENDER_MS })).toBeInTheDocument()
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Feature' })).toBeDisabled())
+  expect(screen.getByRole('button', { name: 'Unfeature' })).toBeEnabled()
+}, FLOW_TIMEOUT_MS)
+
 it('features a post', async () => {
   const user = userEvent.setup()
   db.overrides['/admin/feed/posts?view=all&limit=20'] = () => json(200, { items: [post({ report_count: 0 })], next_cursor: null })

@@ -11,24 +11,18 @@ import { KpiTile } from '@/components/console/kpi-tile'
 import { Panel } from '@/components/console/panel'
 import { PanelFooter } from '@/components/console/panel-footer'
 import { PanelToolbar } from '@/components/console/panel-toolbar'
-import {
-  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter,
-  AlertDialogHeader, AlertDialogTitle,
-} from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import { dateTime } from '@/lib/format'
 import { toastError } from '@/lib/notify'
+import { usePendingIds } from '@/lib/use-pending-ids'
+import { ModeratePostDialog, type Takedown } from './ModeratePostDialog'
 import { PostStatusPill } from './PostStatusPill'
-import { useAdminPosts, useFeedSummary, usePostAction } from './queries'
+import { feedAdminKeys, useAdminPosts, useFeedSummary, usePostAction } from './queries'
 import type { AdminPost, Decision, FeedView } from './types'
 
 const COLUMNS = '2.6fr .8fr .6fr .6fr .9fr 2fr'
 const VIEWS: FeedView[] = ['all', 'featured', 'reported', 'hidden']
 const VIEW_LABEL: Record<FeedView, string> = { all: 'All', featured: 'Featured', reported: 'Reported', hidden: 'Hidden' }
-const CONFIRM: Record<'hide' | 'remove', { title: string; body: string; label: string }> = {
-  hide: { title: 'Hide this post?', body: 'It leaves the Feed. The artist still sees it, marked as taken down.', label: 'Hide' },
-  remove: { title: 'Remove this post?', body: 'It disappears from the Feed for good. This can’t be undone.', label: 'Remove' },
-}
 const number = new Intl.NumberFormat('en-IN')
 const isView = (value: string | null): value is FeedView => VIEWS.includes(value as FeedView)
 
@@ -41,14 +35,30 @@ export function FeedModerationPage() {
   const summaryQuery = useFeedSummary()
   const summary = summaryQuery.data
   const action = usePostAction()
-  const [confirming, setConfirming] = useState<{ post: AdminPost; decision: 'hide' | 'remove' } | null>(null)
+  const pendingIds = usePendingIds(feedAdminKeys.action)
+  const [confirming, setConfirming] = useState<{ post: AdminPost; decision: Takedown } | null>(null)
+  const slotsFull = !!summary && summary.counts.featured >= summary.featured_slots
   const rows = posts.data?.pages.flatMap((p) => p.items) ?? []
   const chips: Chip<FeedView>[] = VIEWS.map((v) => ({ value: v, label: summary ? `${VIEW_LABEL[v]} ${number.format(summary.counts[v])}` : VIEW_LABEL[v] }))
 
-  const run = (post: AdminPost, a: Parameters<typeof action.mutate>[0]['action'], done: string) =>
-    action.mutate({ id: post.id, action: a }, { onSuccess: () => toast.success(done), onError: (e) => toastError(e) })
+  const run = async (post: AdminPost, a: Parameters<typeof action.mutate>[0]['action'], done: string) => {
+    try {
+      await action.mutateAsync({ id: post.id, action: a })
+      toast.success(done)
+      return true
+    } catch (e) {
+      toastError(e)
+      return false
+    }
+  }
+  const takeDown = async (note: string | null) => {
+    if (!confirming) return
+    const { post, decision } = confirming
+    // The dialog stays open (and busy) until the server answers; a failure leaves it open to try again.
+    if (await run(post, { kind: 'moderate', decision, note: note ?? undefined }, decision === 'hide' ? 'Post hidden' : 'Post removed')) setConfirming(null)
+  }
   const moderate = (post: AdminPost, decision: Decision) => {
-    if (decision === 'keep') run(post, { kind: 'moderate', decision }, 'Kept live, reports cleared')
+    if (decision === 'keep') void run(post, { kind: 'moderate', decision }, 'Kept live, reports cleared')
     else setConfirming({ post, decision })
   }
 
@@ -69,7 +79,9 @@ export function FeedModerationPage() {
         {posts.isPending && <GridMessage state="loading" />}
         {posts.isError && !posts.data && <GridMessage state="error" onRetry={() => { void posts.refetch() }}>Couldn’t load posts. {posts.error.message}</GridMessage>}
         {posts.isSuccess && rows.length === 0 && <GridMessage state="empty">No posts here.</GridMessage>}
-        {rows.map((p) => (
+        {rows.map((p) => {
+          const busy = pendingIds.has(p.id)
+          return (
           <GridRow key={p.id} columns={COLUMNS}>
             <div className="flex min-w-0 items-center gap-2.5">
               {(p.cover_url ?? p.photos[0]?.url) && <img src={p.cover_url ?? p.photos[0]?.url} alt="" className="size-10 shrink-0 rounded-lg object-cover" />}
@@ -84,16 +96,23 @@ export function FeedModerationPage() {
             <span><PostStatusPill post={p} /></span>
             <span className="flex flex-wrap justify-end gap-1">
               {p.moderation === 'live' && (
-                <Button variant="ghost" size="xs" disabled={action.isPending} onClick={() => run(p, { kind: 'feature', on: !p.featured }, p.featured ? 'No longer featured' : 'Featured at the top of For you')}>
+                <Button
+                  variant="ghost"
+                  size="xs"
+                  disabled={busy || (!p.featured && slotsFull)}
+                  title={!p.featured && slotsFull ? `All ${summary?.featured_slots ?? 0} featured slots are taken: unfeature a post first` : undefined}
+                  onClick={() => { void run(p, { kind: 'feature', on: !p.featured }, p.featured ? 'No longer featured' : 'Featured at the top of For you') }}
+                >
                   {p.featured ? 'Unfeature' : 'Feature'}
                 </Button>
               )}
-              {(p.report_count > 0 || p.moderation === 'hidden') && <Button variant="ghost" size="xs" disabled={action.isPending} onClick={() => moderate(p, 'keep')}>Keep</Button>}
-              {p.moderation === 'live' && <Button variant="ghost" size="xs" disabled={action.isPending} onClick={() => moderate(p, 'hide')}>Hide</Button>}
-              {p.moderation !== 'removed' && <Button variant="ghost" size="xs" className="text-destructive" disabled={action.isPending} onClick={() => moderate(p, 'remove')}>Remove</Button>}
+              {(p.report_count > 0 || p.moderation === 'hidden') && <Button variant="ghost" size="xs" disabled={busy} onClick={() => moderate(p, 'keep')}>Keep</Button>}
+              {p.moderation === 'live' && <Button variant="ghost" size="xs" disabled={busy} onClick={() => moderate(p, 'hide')}>Hide</Button>}
+              {p.moderation !== 'removed' && <Button variant="ghost" size="xs" className="text-destructive" disabled={busy} onClick={() => moderate(p, 'remove')}>Remove</Button>}
             </span>
           </GridRow>
-        ))}
+          )
+        })}
         {posts.isSuccess && rows.length > 0 && (
           <PanelFooter
             end={posts.hasNextPage && (
@@ -106,27 +125,13 @@ export function FeedModerationPage() {
           </PanelFooter>
         )}
       </Panel>
-      <AlertDialog open={confirming !== null} onOpenChange={(open) => { if (!open) setConfirming(null) }}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{confirming && CONFIRM[confirming.decision].title}</AlertDialogTitle>
-            <AlertDialogDescription>{confirming && CONFIRM[confirming.decision].body}</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              variant="destructive"
-              onClick={() => {
-                if (!confirming) return
-                run(confirming.post, { kind: 'moderate', decision: confirming.decision }, confirming.decision === 'hide' ? 'Post hidden' : 'Post removed')
-                setConfirming(null)
-              }}
-            >
-              {confirming && CONFIRM[confirming.decision].label}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ModeratePostDialog
+        post={confirming?.post ?? null}
+        decision={confirming?.decision ?? 'hide'}
+        pending={!!confirming && pendingIds.has(confirming.post.id)}
+        onClose={() => setConfirming(null)}
+        onConfirm={(note) => { void takeDown(note) }}
+      />
     </>
   )
 }
