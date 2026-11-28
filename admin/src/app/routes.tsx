@@ -2,6 +2,7 @@ import { Navigate, Route, Routes } from 'react-router'
 import { GuestOnly, RequireAuth } from '@/app/guards'
 import { AppShell } from '@/app/layout/AppShell'
 import { pages } from '@/app/page-chunks'
+import { NotFoundPage } from '@/app/pages/not-found-page'
 import { RouteErrorBoundary } from '@/components/route-error-boundary'
 import { LoginPage } from '@/features/auth/LoginPage'
 import { HOME_PATH, PATHS } from '@/lib/paths'
@@ -41,7 +42,7 @@ export function AppRoutes() {
           <Route path={PATHS.feed} element={<pages.FeedModerationPage />} />
           <Route path={PATHS.shopProducts} element={<pages.ShopProductsPage />} />
           <Route path={PATHS.shopOrders} element={<pages.ShopOrdersPage />} />
-          <Route path="*" element={<Navigate to={HOME_PATH} replace />} />
+          <Route path="*" element={<NotFoundPage />} />
         </Route>
       </Route>
     </Routes>
