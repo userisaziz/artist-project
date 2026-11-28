@@ -60,8 +60,6 @@ export default function ArtistLayout() {
           <Stack.Screen name="shop/[id]" />
           <Stack.Screen name="notifications" />
           <Stack.Screen name="booking/[id]" />
-          <Stack.Screen name="support/index" />
-          <Stack.Screen name="support/[id]" />
           <Stack.Screen name="working-hours" />
           <Stack.Screen name="location" />
           <Stack.Screen name="details" />
@@ -69,6 +67,11 @@ export default function ArtistLayout() {
           <Stack.Screen name="followers" />
           <Stack.Screen name="enquiries/index" />
           <Stack.Screen name="enquiries/[id]" />
+        </Stack.Protected>
+        {/* Help & support also serves a profile in review or paused by an admin ("Contact support" on In review). */}
+        <Stack.Protected guard={stage === 'live' || stage === 'review'}>
+          <Stack.Screen name="support/index" />
+          <Stack.Screen name="support/[id]" />
         </Stack.Protected>
       </Stack>
     </ArtistFlowContext.Provider>

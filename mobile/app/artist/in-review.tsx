@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Path } from 'react-native-svg';
+import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppText, Accent } from '../../src/components/common/AppText';
 import { AppButton } from '../../src/components/common/AppButton';
@@ -10,15 +11,18 @@ import { useAuth } from '../../src/context/auth/auth-provider';
 import { useArtistProfile } from '../../src/hooks/artist-onboarding/artist-onboarding';
 import { useArtistFlow } from '../../src/context/artist-onboarding/flow-context';
 import { Icon } from '../../src/components/common/Icon';
+import { errorMessage } from '../../src/core/api/error-message';
 
 // Atelier hi-fi "onbDone": the review timeline. A rejection shows the admin's reason and "Edit and resubmit" instead.
 export default function InReviewScreen() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
+  const router = useRouter();
   const { signOut, chooseRole } = useAuth();
   const { data } = useArtistProfile();
   const { startEditing } = useArtistFlow();
   const [switching, setSwitching] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const rejected = data?.status === 'rejected';
   const suspended = data?.status === 'suspended';
   const submitted = data?.submitted_at
@@ -29,10 +33,13 @@ export default function InReviewScreen() {
   const switchToCustomer = async () => {
     if (switching) return;
     setSwitching(true);
+    setError(null);
     try {
       await chooseRole('customer');
-    } catch {
+    } catch (e) {
+      // Browsing as a customer is the way out of this screen, so a failure has to say so, not just stop spinning.
       setSwitching(false);
+      setError(errorMessage(e));
     }
   };
 
@@ -75,8 +82,11 @@ export default function InReviewScreen() {
         <View style={{ flex: 1 }} />
         <View style={{ gap: 8 }}>
           {rejected ? <AppButton label="Edit and resubmit" onPress={startEditing} /> : null}
+          {/* A paused artist's one next step is talking to us; Help & support stays open outside the live area. */}
+          {suspended ? <AppButton label="Contact support" onPress={() => router.push('/artist/support')} /> : null}
           <AppButton label="Browse as customer" variant="secondary" loading={switching} onPress={() => { void switchToCustomer(); }} />
           <AppButton label="Sign out" variant="outline" onPress={() => { void signOut(); }} />
+          {error ? <AppText variant="caption" accessibilityRole="alert" style={{ color: theme.colors.error, textAlign: 'center' }}>{error}</AppText> : null}
         </View>
       </View>
     </LinearGradient>
