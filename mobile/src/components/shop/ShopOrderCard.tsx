@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Alert, View } from 'react-native';
+import { View } from 'react-native';
 import { AppButton } from '../common/AppButton';
 import { AppText } from '../common/AppText';
 import { AppTextField } from '../common/AppTextField';
@@ -13,12 +13,16 @@ import type { Order } from '../../types/shop/shop';
 import { toast } from '../../core/toast/toast';
 
 const TRACKING_MAX = 120;
+const REASON_MAX = 500; // backend app/shop/constants.py REASON_MAX
 
 /** One order for the artist: who, what, where, how they'll be paid, and the next step. */
 export function ShopOrderCard({ order: o }: { order: Order }) {
   const theme = useTheme();
   const step = useOrderStep();
   const [tracking, setTracking] = useState('');
+  // Cancelling tells the customer, so it asks for the reason they'll read instead of sending none.
+  const [cancelling, setCancelling] = useState(false);
+  const [reason, setReason] = useState('');
   const run = (s: Parameters<typeof step.mutate>[0]['step'], body?: { tracking?: string | null; reason?: string | null }) =>
     step.mutate({ order: o, step: s, body }, { onError: (e) => toast('error', 'Couldn’t update the order', errorMessage(e)) });
   const needsPayment = o.payment_method === 'pay_before_shipping' && !o.paid_at;
@@ -42,16 +46,19 @@ export function ShopOrderCard({ order: o }: { order: Order }) {
         </View>
       ) : null}
       {o.status === 'shipped' ? <AppButton label="Mark delivered" loading={step.isPending} onPress={() => run('deliver')} /> : null}
-      {open ? (
-        <AppButton
-          label="Cancel order"
-          variant="outline"
-          disabled={step.isPending}
-          onPress={() => Alert.alert('Cancel this order?', 'The customer is told, and the stock comes back.', [
-            { text: 'Keep', style: 'cancel' },
-            { text: 'Cancel order', style: 'destructive', onPress: () => run('cancel', { reason: null }) },
-          ])}
-        />
+      {open && !cancelling ? <AppButton label="Cancel order" variant="outline" disabled={step.isPending} onPress={() => setCancelling(true)} /> : null}
+      {open && cancelling ? (
+        <View accessibilityLabel="Cancel this order?" style={{ gap: theme.spacing[2] }}>
+          <AppText variant="label" style={{ color: theme.colors.textPrimary }}>Cancel this order?</AppText>
+          <AppText variant="caption" style={{ color: theme.colors.textMuted }}>The customer is told why, and the stock comes back.</AppText>
+          <AppTextField label="Reason for the customer" placeholder="Out of stock, can’t ship to this address…" value={reason} onChangeText={setReason} maxLength={REASON_MAX} />
+          <View style={{ flexDirection: 'row', gap: theme.spacing[2] }}>
+            <View style={{ flex: 1 }}><AppButton label="Keep order" variant="secondary" disabled={step.isPending} onPress={() => setCancelling(false)} /></View>
+            <View style={{ flex: 1 }}>
+              <AppButton label="Yes, cancel" loading={step.isPending} disabled={!reason.trim()} onPress={() => run('cancel', { reason: reason.trim() })} />
+            </View>
+          </View>
+        </View>
       ) : null}
     </View>
   );

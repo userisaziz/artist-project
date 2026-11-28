@@ -10,6 +10,7 @@ import { CheckoutScreen } from '../../components/shop/CheckoutScreen';
 import { CartScreen } from '../../components/shop/CartScreen';
 import { ShopOrderCard } from '../../components/shop/ShopOrderCard';
 import { orderFixture, productFixture } from '../../mocks/shop/shop';
+import { currentToast, dismissToast } from '../../core/toast/toast';
 
 jest.mock('../../context/auth/auth-provider', () => ({
   useAuth: () => ({ user: jest.requireActual('../../mocks/auth/auth').userFixture }),
@@ -43,7 +44,7 @@ beforeEach(() => {
   client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { retry: false } } });
   send.mockReset();
 });
-afterEach(() => client.clear());
+afterEach(() => { client.clear(); dismissToast(); });
 afterAll(() => send.mockRestore());
 
 it('browses, adds to the cart, and checks out with a payment method per artist', async () => {
@@ -127,4 +128,34 @@ it('the artist confirms an order, then ships it with tracking', async () => {
     const shipped = send.mock.calls.find(([r]) => r.path === '/artists/me/shop/orders/o-1/ship');
     expect(shipped?.[0].body).toEqual({ tracking: 'Delhivery 78294410' });
   });
+});
+
+it('the artist cancels an order with a reason for the customer', async () => {
+  serve({
+    'POST /artists/me/shop/orders/o-1/cancel': { status: 200, json: orderFixture({ status: 'cancelled' }) },
+    'GET /artists/me/shop/summary': { status: 200, json: { to_pack: 0, orders_this_month: 1, sales_this_month_paise: 100900, products: 1 } },
+  });
+  await wrap(<ShopOrderCard order={orderFixture()} />);
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Cancel order' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Keep order' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Cancel order' }));
+  expect(screen.getByRole('button', { name: 'Yes, cancel' })).toBeDisabled(); // the customer is owed a reason
+  await fireEvent.changeText(screen.getByLabelText('Reason for the customer'), 'Out of stock');
+  await fireEvent.press(screen.getByRole('button', { name: 'Yes, cancel' }));
+
+  await waitFor(() => {
+    const cancelled = send.mock.calls.find(([r]) => r.path === '/artists/me/shop/orders/o-1/cancel');
+    expect(cancelled?.[0].body).toEqual({ reason: 'Out of stock' });
+  });
+});
+
+it('a refused cancel says why', async () => {
+  serve({ 'POST /artists/me/shop/orders/o-1/cancel': { status: 409, json: { code: 'conflict', message: 'This order has shipped' } } });
+  await wrap(<ShopOrderCard order={orderFixture()} />);
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Cancel order' }));
+  await fireEvent.changeText(screen.getByLabelText('Reason for the customer'), 'Out of stock');
+  await fireEvent.press(screen.getByRole('button', { name: 'Yes, cancel' }));
+  await waitFor(() => expect(currentToast()).toMatchObject({ tone: 'error', title: 'Couldn’t update the order', body: 'This order has shipped' }));
 });
