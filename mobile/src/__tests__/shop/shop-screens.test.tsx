@@ -9,8 +9,10 @@ import { ShopHome } from '../../components/shop/ShopHome';
 import { CheckoutScreen } from '../../components/shop/CheckoutScreen';
 import { CartScreen } from '../../components/shop/CartScreen';
 import { ShopOrderCard } from '../../components/shop/ShopOrderCard';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { orderFixture, productFixture } from '../../mocks/shop/shop';
 import { currentToast, dismissToast } from '../../core/toast/toast';
+import { userFixture } from '../../mocks/auth/auth';
 
 jest.mock('../../context/auth/auth-provider', () => ({
   useAuth: () => ({ user: jest.requireActual('../../mocks/auth/auth').userFixture }),
@@ -40,9 +42,12 @@ const kit = productFixture({
   payment_methods: ['pay_on_delivery', 'pay_before_shipping'],
 });
 
-beforeEach(() => {
+const CART_KEY = `cart:${userFixture.id}`;
+
+beforeEach(async () => {
   client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { retry: false } } });
   send.mockReset();
+  await AsyncStorage.clear();
 });
 afterEach(() => { client.clear(); dismissToast(); });
 afterAll(() => send.mockRestore());
@@ -86,6 +91,49 @@ it('the cart groups items by artist and changes quantities', async () => {
   await fireEvent.press(screen.getByRole('button', { name: 'One less Pastel bridal lip kit' }));
   await fireEvent.press(screen.getByRole('button', { name: 'Remove Pastel bridal lip kit' }));
   expect(screen.getByText('Your cart is empty.')).toBeTruthy();
+});
+
+it('keeps the cart on the phone for this account', async () => {
+  serve({ 'GET /shop/products': { status: 200, json: { items: [kit], next_cursor: null } } });
+  await wrap(<ShopHome onOpenProduct={jest.fn()} onOpenCart={jest.fn()} />);
+
+  await fireEvent.press(await screen.findByRole('button', { name: 'Add Pastel bridal lip kit to cart' }));
+  await waitFor(async () => {
+    const saved = JSON.parse((await AsyncStorage.getItem(CART_KEY)) ?? '[]');
+    expect(saved).toEqual([expect.objectContaining({ quantity: 1, product: expect.objectContaining({ id: 'pr-2' }) })]);
+  });
+});
+
+it('opening a saved cart re-checks it: new prices, less stock and removed products are applied and told', async () => {
+  const gone = productFixture({ id: 'pr-3', name: 'Glitter tattoo kit' });
+  await AsyncStorage.setItem(CART_KEY, JSON.stringify([
+    { product: productFixture(), quantity: 4 },
+    { product: kit, quantity: 1 },
+    { product: gone, quantity: 1 },
+  ]));
+  serve({
+    'GET /shop/products/pr-1': { status: 200, json: productFixture({ stock: 2 }) },
+    'GET /shop/products/pr-2': { status: 200, json: { ...kit, price_paise: 125000 } },
+    'GET /shop/products/pr-3': { status: 404, json: { code: 'not_found', message: 'Product not found' } },
+  });
+  await wrap(<CartScreen onCheckout={jest.fn()} />);
+
+  expect(await screen.findByText('Pastel bridal lip kit has a new price.')).toBeTruthy();
+  expect(screen.getByText('Organic henna cones · 12 pack has fewer left, so the quantity was lowered.')).toBeTruthy();
+  expect(screen.getByText('Glitter tattoo kit is no longer available and was removed.')).toBeTruthy();
+  expect(screen.getByText('₹1,250')).toBeTruthy();
+  expect(screen.getByLabelText('2 in cart')).toBeTruthy();
+  expect(screen.queryByText('Glitter tattoo kit')).toBeNull();
+  expect(screen.getByText(/shown on your order once it’s placed/)).toBeTruthy();
+});
+
+it('says so when the cart can’t be re-checked, and keeps it as it was', async () => {
+  await AsyncStorage.setItem(CART_KEY, JSON.stringify([{ product: kit, quantity: 1 }]));
+  serve({ 'GET /shop/products/pr-2': { status: 503, json: { code: 'service_unavailable', message: 'Service temporarily unavailable.' } } });
+  await wrap(<CartScreen onCheckout={jest.fn()} />);
+
+  expect(await screen.findByText(/Couldn’t check the latest prices and stock/)).toBeTruthy();
+  expect(screen.getByText('Pastel bridal lip kit')).toBeTruthy();
 });
 
 it('a refused order (stock ran out) says why', async () => {

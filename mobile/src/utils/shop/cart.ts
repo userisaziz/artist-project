@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import type { OrderStatus, PaymentMethod, Product, Seller } from '../../types/shop/shop';
 
 export { paiseToRupeesText, rupeesToPaise } from '../common/format';
@@ -62,3 +63,57 @@ export const ORDER_STATUS: Record<OrderStatus, { label: string; tone: 'pending' 
   delivered: { label: 'Delivered', tone: 'confirmed' },
   cancelled: { label: 'Cancelled', tone: 'neutral' },
 };
+
+/** What changed in a line when the cart was checked against the server. */
+export interface CartChange {
+  name: string;
+  kind: 'price' | 'stock' | 'gone';
+}
+
+const buyable = (p: Product) => p.status === 'live' && p.is_active && p.stock > 0;
+
+/** The cart with each line's product swapped for the server's copy (`fresh`: null when the product is gone; an id
+ *  missing from the map couldn't be checked and is kept as it was). Lines that can't be bought any more are dropped,
+ *  quantities are capped by the stock left, and every change is reported so the customer is told. */
+export function reconcileCart(lines: CartLine[], fresh: Map<string, Product | null>): { lines: CartLine[]; changes: CartChange[] } {
+  const changes: CartChange[] = [];
+  const next: CartLine[] = [];
+  for (const line of lines) {
+    if (!fresh.has(line.product.id)) { next.push(line); continue; }
+    const product = fresh.get(line.product.id) ?? null;
+    if (!product || !buyable(product)) { changes.push({ name: line.product.name, kind: 'gone' }); continue; }
+    const quantity = Math.min(line.quantity, product.stock, MAX_QUANTITY);
+    if (product.price_paise !== line.product.price_paise) changes.push({ name: product.name, kind: 'price' });
+    if (quantity < line.quantity) changes.push({ name: product.name, kind: 'stock' });
+    next.push({ product, quantity });
+  }
+  return { lines: next, changes };
+}
+
+const CHANGE_WORDS: Record<CartChange['kind'], string> = {
+  price: 'has a new price',
+  stock: 'has fewer left, so the quantity was lowered',
+  gone: 'is no longer available and was removed',
+};
+
+/** One sentence per change, for the notice at the top of the cart. */
+export const changeLine = (c: CartChange) => `${c.name} ${CHANGE_WORDS[c.kind]}.`;
+
+// Only the shape the cart relies on is checked; the product itself is refreshed from the server when the cart opens.
+const savedCartSchema = z.array(z.object({
+  quantity: z.number().int().positive(),
+  product: z.looseObject({ id: z.string(), name: z.string(), price_paise: z.number(), stock: z.number() }),
+}));
+
+/** A cart saved on the device; a save that doesn't parse (an older app's, or corrupt) is an empty cart. */
+export function parseSavedCart(raw: string | null): CartLine[] {
+  if (!raw) return [];
+  let json: unknown;
+  try {
+    json = JSON.parse(raw);
+  } catch {
+    return []; // corrupt JSON: the customer simply sees an empty cart, nothing else reads it
+  }
+  const parsed = savedCartSchema.safeParse(json);
+  return parsed.success ? (parsed.data as unknown as CartLine[]) : [];
+}

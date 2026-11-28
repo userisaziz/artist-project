@@ -3,12 +3,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppButton } from '../common/AppButton';
 import { AppText } from '../common/AppText';
 import { BackHeader } from '../common/BackHeader';
-import { EmptyView } from '../common/StateViews';
+import { EmptyView, LoadingView } from '../common/StateViews';
 import { Photo } from '../common/Photo';
 import { QuantityStepper } from './QuantityStepper';
 import { useTheme } from '../../core/theme/theme-provider';
 import { useCart } from '../../context/shop/cart-context';
-import { MAX_QUANTITY, cartCount, cartTotal, groupBySeller } from '../../utils/shop/cart';
+import { useCartCheck } from '../../hooks/shop/shop';
+import { MAX_QUANTITY, cartCount, cartTotal, changeLine, groupBySeller } from '../../utils/shop/cart';
 import { formatPrice } from '../../utils/common/format';
 
 const THUMB = 60;
@@ -18,6 +19,7 @@ export function CartScreen({ onCheckout }: { onCheckout: () => void }) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const cart = useCart();
+  const check = useCartCheck();
   const groups = groupBySeller(cart.lines);
   const count = cartCount(cart.lines);
 
@@ -25,7 +27,13 @@ export function CartScreen({ onCheckout }: { onCheckout: () => void }) {
     <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
       <ScrollView contentContainerStyle={{ paddingTop: insets.top + theme.spacing.sm, paddingHorizontal: theme.spacing.md, paddingBottom: insets.bottom + 110, gap: 14 }}>
         <BackHeader title="Cart" step={count ? `${count} item${count === 1 ? '' : 's'}` : undefined} />
-        {!count ? <EmptyView message="Your cart is empty." /> : null}
+        {check.changes.length ? (
+          <View accessibilityRole="alert" style={{ gap: theme.spacing.xs, borderRadius: theme.radii.md, backgroundColor: theme.colors.pendingSoft, padding: theme.spacing[3] }}>
+            {check.changes.map((c) => <AppText key={`${c.kind}:${c.name}`} variant="caption" style={{ color: theme.colors.pendingInk }}>{changeLine(c)}</AppText>)}
+          </View>
+        ) : null}
+        {check.failed ? <AppText variant="caption" style={{ color: theme.colors.textMuted }}>Couldn’t check the latest prices and stock. They’re checked again when you place the order.</AppText> : null}
+        {!cart.ready ? <LoadingView label="Loading your cart" /> : !count ? <EmptyView message="Your cart is empty." /> : null}
         {groups.map((g) => (
           <View key={g.seller.id} style={{ gap: 10, borderRadius: theme.radii.card, borderWidth: 1, borderColor: theme.colors.separator, padding: 12 }}>
             <AppText variant="label" style={{ color: theme.colors.textMuted }}>{`Shipped by ${g.seller.business_name}`}</AppText>
@@ -41,7 +49,7 @@ export function CartScreen({ onCheckout }: { onCheckout: () => void }) {
             ))}
           </View>
         ))}
-        {count ? <AppText variant="caption" style={{ color: theme.colors.textMuted }}>Each artist adds their own delivery charge, shown before you place the order.</AppText> : null}
+        {count ? <AppText variant="caption" style={{ color: theme.colors.textMuted }}>Each artist adds their own delivery charge, shown on your order once it’s placed.</AppText> : null}
       </ScrollView>
       {count ? (
         <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: theme.spacing.md, paddingTop: 12, paddingBottom: insets.bottom + 12, backgroundColor: theme.colors.surface, borderTopWidth: 1, borderTopColor: theme.colors.separator }}>

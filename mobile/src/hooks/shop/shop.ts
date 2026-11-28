@@ -1,7 +1,11 @@
+import { useEffect, useRef, useState } from 'react';
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import * as shopApi from '../../api/shop/shop';
 import { useAuth } from '../../context/auth/auth-provider';
-import type { Order, OrderInput, ProductInput, ShopCategory, ShopSettings } from '../../types/shop/shop';
+import { useCart } from '../../context/shop/cart-context';
+import { ApiError } from '../../core/api/types';
+import { reconcileCart, type CartChange } from '../../utils/shop/cart';
+import type { Order, OrderInput, Product, ProductInput, ShopCategory, ShopSettings } from '../../types/shop/shop';
 
 // Keyed by user id, so another account on the device never sees cached orders.
 const shopKeys = {
@@ -28,6 +32,47 @@ export function useProducts(category: ShopCategory | null, q: string) {
 export function useProduct(id: string) {
   const { user } = useAuth();
   return useQuery({ queryKey: shopKeys.product(user?.id, id), queryFn: () => shopApi.getProduct(id), enabled: !!user && !!id });
+}
+
+export interface CartCheck {
+  /** Lines that changed (new price, less stock, gone) since they were added. */
+  changes: CartChange[];
+  /** Some products couldn't be checked (offline, server error); the order is still checked when it's placed. */
+  failed: boolean;
+}
+
+/** When the cart opens: re-reads every product in it (once the saved cart has loaded), swaps in the server's prices
+ *  and stock, drops what can't be bought any more, and reports what changed. */
+export function useCartCheck(): CartCheck {
+  const { user } = useAuth();
+  const client = useQueryClient();
+  const { ready, lines, replace } = useCart();
+  const [check, setCheck] = useState<CartCheck>({ changes: [], failed: false });
+  const started = useRef(false);
+  const latest = useRef(lines); // the lines when the answers arrive, so a tap made meanwhile isn't lost
+  useEffect(() => { latest.current = lines; }, [lines]);
+
+  useEffect(() => {
+    if (!ready || started.current) return;
+    started.current = true; // only what was in the cart when it opened; lines added later are already fresh
+    if (!lines.length) return;
+    const ids = lines.map((l) => l.product.id);
+    void Promise.allSettled(ids.map((id) => client.fetchQuery({ queryKey: shopKeys.product(user?.id, id), queryFn: () => shopApi.getProduct(id), staleTime: 0 })))
+      .then((results) => {
+        const fresh = new Map<string, Product | null>();
+        let failed = false;
+        results.forEach((r, i) => {
+          if (r.status === 'fulfilled') fresh.set(ids[i], r.value);
+          else if (r.reason instanceof ApiError && r.reason.status === 404) fresh.set(ids[i], null); // taken down
+          else failed = true; // shown under the cart; the server re-checks everything when the order is placed
+        });
+        const result = reconcileCart(latest.current, fresh);
+        if (fresh.size) replace(result.lines);
+        setCheck({ changes: result.changes, failed });
+      });
+  }, [ready, lines, client, user?.id, replace]);
+
+  return check;
 }
 
 export function usePlaceOrder() {
