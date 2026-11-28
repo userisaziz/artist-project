@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppButton } from '../common/AppButton';
 import { AppText } from '../common/AppText';
 import { BackHeader } from '../common/BackHeader';
-import { DayStrip } from '../common/DayStrip';
+import { MonthPicker } from '../common/MonthPicker';
 import { FormField } from '../common/FormField';
 import { AppTextField } from '../common/AppTextField';
 import { DetailFieldsForm } from '../catalog/DetailFieldsForm';
@@ -56,7 +56,7 @@ export function EnquiryForm({ artistId, artistName, service, suggestions = [], i
     resolver: zodResolver(enquiryDraftSchema),
     defaultValues: { eventDate: '', details: '', budget: '' },
   });
-  const days = Array.from({ length: EVENT_WINDOW_DAYS }, (_, i) => addDays(today, i));
+  const lastDay = addDays(today, EVENT_WINDOW_DAYS - 1);
   // Only the counter subscribes, and only to the details field: watch() would re-render on every keystroke
   // in the budget too.
   const details = useWatch({ control, name: 'details' }) ?? '';
@@ -104,7 +104,7 @@ export function EnquiryForm({ artistId, artistName, service, suggestions = [], i
           render={({ field, fieldState }) => (
             <View>
               <AppText variant="label" style={{ color: theme.colors.textSecondary }}>Event date</AppText>
-              <DayStrip days={days} value={field.value} onChange={field.onChange} />
+              <MonthPicker min={today} max={lastDay} value={field.value} onChange={field.onChange} />
               <AppText variant="caption" style={{ color: theme.colors.textMuted }}>{field.value ? formatLongDay(field.value) : 'Pick a date'}</AppText>
               {fieldState.error ? <AppText variant="caption" accessibilityRole="alert" style={{ color: theme.colors.error }}>{fieldState.error.message}</AppText> : null}
             </View>

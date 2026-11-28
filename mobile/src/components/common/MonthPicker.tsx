@@ -13,6 +13,7 @@ interface MonthPickerProps {
   /** First and last selectable IST date keys ('YYYY-MM-DD'). */
   min: string;
   max: string;
+  /** The picked day, or '' for none yet (the grid then opens on `min`'s month). */
   value: string;
   onChange: (day: string) => void;
 }
@@ -27,7 +28,7 @@ const monthKey = (m: { year: number; month: number }) => m.year * 12 + m.month;
 /** A month grid for jumping to a date further out than a day strip reaches; days outside [min, max] are disabled. */
 export function MonthPicker({ min, max, value, onChange }: MonthPickerProps) {
   const theme = useTheme();
-  const [shown, setShown] = useState(monthOf(value));
+  const [shown, setShown] = useState(monthOf(value || min));
   const canBack = monthKey(shown) > monthKey(monthOf(min));
   const canForward = monthKey(shown) < monthKey(monthOf(max));
   const cells = monthGrid(shown.year, shown.month);

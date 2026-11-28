@@ -42,6 +42,8 @@ function serve(routes: Record<string, Route>) {
   });
 }
 const dateOf = (path: string) => new URLSearchParams(path.split('?')[1]).get('date') ?? '';
+/** Days in the calendar's month that can be picked, earliest first. */
+const openDays = () => screen.getAllByRole('button').filter((b) => /^[A-Z][a-z]{2}, \d+ [A-Z][a-z]{2}$/.test(b.props.accessibilityLabel ?? '') && !b.props.accessibilityState?.disabled);
 const QUOTED = enquiryFixture({ status: 'quoted', quote: quoteFixture() });
 
 beforeEach(() => {
@@ -59,9 +61,9 @@ describe('sending an enquiry', () => {
     const onSent = jest.fn();
     await wrap(<EnquiryForm artistId="a1" artistName="Ayesha Mehendi Art" onSent={onSent} />);
 
-    const days = screen.getAllByRole('button').filter((b) => /^[A-Z][a-z]{2}, \d+ [A-Z][a-z]{2}$/.test(b.props.accessibilityLabel ?? ''));
-    expect(days).toHaveLength(60);
-    await fireEvent.press(days[0]);
+    // The month calendar: today is the first day that can be picked, later months are a tap on "Next month" away.
+    expect(screen.getByRole('button', { name: 'Next month' })).toBeEnabled();
+    await fireEvent.press(openDays()[0]);
     await fireEvent.changeText(screen.getByLabelText('What do you need?'), 'Bridal mehendi for five people');
     await fireEvent.changeText(screen.getByLabelText('Budget in ₹ (optional)'), '12,000');
     expect(screen.getByText('30/1000')).toBeTruthy();
@@ -80,8 +82,7 @@ describe('sending an enquiry', () => {
     const onSent = jest.fn();
     await wrap(<EnquiryForm artistId="a1" onSent={onSent} />);
 
-    const days = screen.getAllByRole('button').filter((b) => /^[A-Z][a-z]{2}, \d+ [A-Z][a-z]{2}$/.test(b.props.accessibilityLabel ?? ''));
-    await fireEvent.press(days[3]);
+    await fireEvent.press(openDays()[0]);
     await fireEvent.changeText(screen.getByLabelText('What do you need?'), 'Party makeup for two');
     await fireEvent.press(screen.getByRole('button', { name: 'Send' }));
 
@@ -101,8 +102,7 @@ describe('sending an enquiry', () => {
     await wrap(<EnquiryForm artistId="a1" service={service} suggestions={[cards]} initial={{ quantity: 30 }} onSent={onSent} />);
 
     expect(screen.getByText('Aqiqah Sweet Box')).toBeTruthy();
-    const days = screen.getAllByRole('button').filter((b) => /^[A-Z][a-z]{2}, \d+ [A-Z][a-z]{2}$/.test(b.props.accessibilityLabel ?? ''));
-    await fireEvent.press(days[5]);
+    await fireEvent.press(openDays()[0]);
     await fireEvent.changeText(screen.getByLabelText('What do you need?'), 'Pastel boxes with dates and a name card');
     expect(screen.getByDisplayValue('30')).toBeTruthy(); // what was picked on Service detail
     expect(screen.getByText('Minimum 25 boxes.')).toBeTruthy();
