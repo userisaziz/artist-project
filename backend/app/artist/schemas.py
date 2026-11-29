@@ -292,6 +292,9 @@ class AdminCustomServiceOut(APIModel):
     name: str
     price_paise: int
     duration_minutes: int
+    pricing_unit: PricingUnit
+    quantity_unit: QuantityUnit | None
+    min_quantity: int
     description: str | None
     included_items: list[str]
     addons: list[AddonOut]

@@ -86,6 +86,26 @@ async def test_editing_a_custom_service_resubmits_it(client, engine):
 QUEUE = "/api/v1/admin/custom-services"
 
 
+async def test_admin_queue_shows_per_unit_prices_and_minimums(client, engine):
+    admin_headers = await admin(client, engine)
+    headers = await approved_artist(client, engine, "+919845040011", admin_headers)
+    sub = await subcategory_id(client, "mehendi-bridal")
+    per_unit = {**custom(sub, "Bangle set"), "pricing_unit": "per_unit", "quantity_unit": "box", "min_quantity": 25}
+    assert (await client.post(URL, headers=headers, json=per_unit)).status_code == 201
+    assert (await client.post(URL, headers=headers, json=custom(sub, "Bridal package"))).status_code == 201
+
+    items = (await client.get(QUEUE, headers=admin_headers)).json()["items"]
+    by_name = {i["name"]: i for i in items}
+
+    assert (by_name["Bangle set"]["pricing_unit"], by_name["Bangle set"]["quantity_unit"]) == ("per_unit", "box")
+    assert by_name["Bangle set"]["min_quantity"] == 25
+    assert (by_name["Bridal package"]["pricing_unit"], by_name["Bridal package"]["quantity_unit"]) == (
+        "package",
+        None,
+    )
+    assert by_name["Bridal package"]["min_quantity"] == 1
+
+
 async def test_admin_approves_and_rejects_custom_services(client, engine):
     admin_headers = await admin(client, engine)
     headers = await approved_artist(client, engine, "+919845040010", admin_headers)
@@ -105,6 +125,9 @@ async def test_admin_approves_and_rejects_custom_services(client, engine):
         "name": "Glitter mehendi",
         "price_paise": 150000,
         "duration_minutes": 60,
+        "pricing_unit": "package",
+        "quantity_unit": None,
+        "min_quantity": 1,
         "description": None,
         "included_items": [],
         "addons": [],
