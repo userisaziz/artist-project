@@ -47,8 +47,6 @@ export default function CustomerTabs() {
           }}
         />
       ))}
-      {/* Bookings live under Profile → My bookings, as in the design; the route stays, off the tab bar. */}
-      <Tabs.Screen name="bookings" options={{ href: null }} />
     </Tabs>
   );
 }
