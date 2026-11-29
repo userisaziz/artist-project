@@ -11,7 +11,7 @@ let mockParams: Record<string, string> = {};
 jest.mock('../../context/auth/auth-provider', () => ({
   useAuth: () => ({ user: jest.requireActual('../../mocks/auth/auth').userFixture }),
 }));
-jest.mock('expo-router', () => ({ useRouter: () => ({ back: jest.fn(), push: jest.fn() }), useLocalSearchParams: () => mockParams }));
+jest.mock('expo-router', () => ({ usePathname: () => '/customer', useRouter: () => ({ canGoBack: () => true, back: jest.fn(), push: jest.fn() }), useLocalSearchParams: () => mockParams }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
 
 const past = Array.from({ length: 5 }, (_, i) => bookingFixture({ id: `b-${i}`, service_name: `Service ${i}`, start_at: `2026-0${i + 1}-10T05:30:00Z`, status: 'completed' }));
