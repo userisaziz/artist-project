@@ -25,6 +25,7 @@ class ReportIn(APIModel):
     topic: Topic
     issue: Annotated[str, StringConstraints(max_length=30)]
     booking_id: uuid.UUID | None = None
+    order_id: uuid.UUID | None = None
     details: Annotated[str, StringConstraints(strip_whitespace=True, max_length=DETAILS_MAX)] | None = None
 
 
@@ -35,6 +36,7 @@ class AdminReportIn(APIModel):
     topic: Topic
     issue: Annotated[str, StringConstraints(max_length=30)]
     booking_id: uuid.UUID | None = None
+    order_id: uuid.UUID | None = None
     message: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=REPLY_MAX)]
 
 
@@ -68,6 +70,12 @@ class TicketBooking(APIModel):
     code: str
     service_name: str
     artist_name: str
+    customer_name: str | None  # first + last name only; no contact details
+
+
+class TicketOrder(APIModel):
+    id: uuid.UUID
+    code: str
 
 
 class MessageOut(APIModel):
@@ -90,6 +98,7 @@ class TicketOut(APIModel):
     requester: Requester
     assignee: Person | None
     booking: TicketBooking | None
+    order: TicketOrder | None
     created_at: datetime
     waiting_since: datetime | None  # the requester's last message, while it awaits support
     messages: list[MessageOut]  # empty in lists

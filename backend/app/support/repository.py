@@ -14,12 +14,14 @@ from app.artist.models import ArtistProfile
 from app.booking.models import Booking
 from app.shared.enums import UserRole
 from app.shared.pagination import keyset
+from app.shop.models import Order
 from app.support.constants import TicketPriority, TicketStatus
 from app.support.models import Ticket, TicketMessage
 from app.user.models import User, UserRoleGrant
 
 RequesterUser = aliased(User, name="requester")
 AssigneeUser = aliased(User, name="assignee")
+BookingCustomer = aliased(User, name="booking_customer")
 UNRESOLVED = Ticket.status != TicketStatus.resolved
 
 
@@ -30,15 +32,28 @@ class TicketRow(NamedTuple):
     booking_code: str | None
     service_name: str | None
     artist_name: str | None
+    booking_customer: User | None
+    order_code: str | None
 
 
 def rows_query() -> Select:
     return (
-        select(Ticket, RequesterUser, AssigneeUser, Booking.code, Booking.service_name, ArtistProfile.business_name)
+        select(
+            Ticket,
+            RequesterUser,
+            AssigneeUser,
+            Booking.code,
+            Booking.service_name,
+            ArtistProfile.business_name,
+            BookingCustomer,
+            Order.code,
+        )
         .join(RequesterUser, RequesterUser.id == Ticket.requester_id)
         .outerjoin(AssigneeUser, AssigneeUser.id == Ticket.assignee_id)
         .outerjoin(Booking, Booking.id == Ticket.booking_id)
         .outerjoin(ArtistProfile, ArtistProfile.id == Booking.artist_id)
+        .outerjoin(BookingCustomer, BookingCustomer.id == Booking.customer_id)
+        .outerjoin(Order, Order.id == Ticket.order_id)
     )
 
 
@@ -108,6 +123,11 @@ class SupportRepository:
                 Booking.id == booking_id, or_(Booking.customer_id == user_id, Booking.artist_id.in_(artist_ids))
             )
         )
+        return found is not None
+
+    async def own_order(self, order_id: uuid.UUID, user_id: uuid.UUID) -> bool:
+        """The user is the buyer of this shop order."""
+        found = await self.session.scalar(select(Order.id).where(Order.id == order_id, Order.customer_id == user_id))
         return found is not None
 
     async def is_active_admin(self, user_id: uuid.UUID) -> bool:

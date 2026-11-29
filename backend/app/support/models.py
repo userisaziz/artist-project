@@ -35,6 +35,9 @@ class Ticket(Base, TimestampMixin):
     booking_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("booking.id", ondelete="SET NULL")
     )
+    order_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("shop_order.id", ondelete="SET NULL"), index=True
+    )
     channel: Mapped[str] = mapped_column(String(10), nullable=False)  # app | phone
     status: Mapped[TicketStatus] = mapped_column(ticket_status_enum, nullable=False, index=True)
     priority: Mapped[TicketPriority] = mapped_column(ticket_priority_enum, nullable=False)

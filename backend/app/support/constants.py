@@ -6,7 +6,7 @@ from typing import Literal
 
 from app.core.rate_limit import Limit
 
-Topic = Literal["booking", "account"]
+Topic = Literal["booking", "account", "shop_order"]
 QueueView = Literal["open", "mine", "artists", "customers", "urgent", "resolved"]
 RequesterSide = Literal["customer", "artist"]
 Author = Literal["requester", "support"]
@@ -23,6 +23,11 @@ ISSUES: dict[str, dict[str, str]] = {
         "cant_log_in": "Can't log in",
         "change_number": "Change my number",
         "other": "Something else about my account",
+    },
+    "shop_order": {
+        "not_delivered": "My order hasn't arrived",
+        "wrong_or_damaged": "Wrong or damaged item",
+        "other": "Something else about an order",
     },
 }
 URGENT_ISSUES = {"artist_no_show", "customer_no_show"}

@@ -2,13 +2,16 @@
 thread; admins work a queue (views, counts, KPIs), reply, assign, set priority and close."""
 
 import pytest_asyncio
+from sqlalchemy import text
 
-from tests.support.auth import sign_in
+from tests.support.auth import CUSTOMER_PHONE, sign_in
 from tests.support.booking import book, setup
 from tests.support.catalog import seed_categories
+from tests.support.upload import upload_key
 
 MINE = "/api/v1/support/tickets"
 QUEUE = "/api/v1/admin/support/tickets"
+SHOP_ADDRESS = "Flat 1204, Prestige Acropolis, Koramangala, Bangalore 560034"
 
 
 @pytest_asyncio.fixture(autouse=True)
@@ -19,6 +22,41 @@ async def categories_seeded(engine):
 async def report(client, headers, **body):
     payload = {"topic": "account", "issue": "cant_log_in", **body}
     return await client.post(MINE, headers=headers, json=payload)
+
+
+async def placed_shop_order(client, artist: dict, customer: dict) -> dict:
+    """One shop order from `artist`, bought by `customer` (pay on delivery)."""
+    await client.put(
+        "/api/v1/artists/me/shop/settings",
+        headers=artist["headers"],
+        json={"pay_on_delivery": True, "pay_before_shipping": False},
+    )
+    key = await upload_key(client, artist["headers"], "shop")
+    product = await client.post(
+        "/api/v1/artists/me/shop/products",
+        headers=artist["headers"],
+        json={
+            "name": "Organic henna cones · 12 pack",
+            "description": "Hand-rolled Rajasthani henna",
+            "category": "henna",
+            "price_paise": 48000,
+            "mrp_paise": 60000,
+            "stock": 10,
+            "photos": [{"key": key, "width": 1200, "height": 1200}],
+        },
+    )
+    assert product.status_code == 201, product.text
+    placed = await client.post(
+        "/api/v1/shop/orders",
+        headers=customer,
+        json={
+            "items": [{"product_id": product.json()["id"], "quantity": 1}],
+            "address": SHOP_ADDRESS,
+            "payment_methods": {artist["id"]: "pay_on_delivery"},
+        },
+    )
+    assert placed.status_code == 201, placed.text
+    return placed.json()[0]
 
 
 async def test_customer_reports_a_booking_problem_and_sees_it(client, engine):
@@ -74,6 +112,56 @@ async def test_reports_are_validated(client, engine):
 
     assert [r.status_code for r in (wrong_issue, no_booking, too_long)] == [422, 422, 422]
     assert not_theirs.status_code == 404
+
+
+async def test_customer_reports_a_problem_with_their_shop_order(client, engine):
+    _, artist, customer = await setup(client, engine)
+    order = await placed_shop_order(client, artist, customer)
+
+    created = await report(
+        client, customer, topic="shop_order", order_id=order["id"], issue="not_delivered", details="Still waiting"
+    )
+
+    assert created.status_code == 201, created.text
+    t = created.json()
+    assert (t["subject"], t["topic"], t["booking"]) == ("My order hasn't arrived", "shop_order", None)
+    assert t["order"] == {"id": order["id"], "code": order["code"]}
+
+
+async def test_nobody_reports_someone_elses_shop_order(client, engine):
+    _, artist, customer = await setup(client, engine)
+    order = await placed_shop_order(client, artist, customer)
+    stranger = await sign_in(client, "+919845080002", role="customer")
+
+    response = await report(client, stranger, topic="shop_order", order_id=order["id"], issue="other")
+
+    assert response.status_code == 404
+
+
+async def test_order_ids_go_only_with_shop_order_problems(client, engine):
+    _, artist, customer = await setup(client, engine)
+    order = await placed_shop_order(client, artist, customer)
+
+    order_on_account = await report(client, customer, topic="account", order_id=order["id"], issue="other")
+    shop_order_without_order = await report(client, customer, topic="shop_order", issue="other")
+
+    assert [order_on_account.status_code, shop_order_without_order.status_code] == [422, 422]
+
+
+async def test_the_artist_sees_the_customers_name_on_a_booking_ticket_but_no_contact(client, engine):
+    _, artist, customer = await setup(client, engine)
+    async with engine.begin() as conn:
+        await conn.execute(
+            text("UPDATE user_account SET first_name='Ananya', last_name='Rao' WHERE phone=:p"), {"p": CUSTOMER_PHONE}
+        )
+    b = (await book(client, customer, artist)).json()
+
+    created = await report(client, artist["headers"], topic="booking", booking_id=b["id"], issue="customer_no_show")
+
+    assert created.status_code == 201, created.text
+    booking = created.json()["booking"]
+    assert booking["customer_name"] == "Ananya Rao"
+    assert set(booking) == {"id", "code", "service_name", "artist_name", "customer_name"}
 
 
 async def test_admin_queue_views_counts_and_kpis(client, engine):

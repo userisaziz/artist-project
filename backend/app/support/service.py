@@ -36,10 +36,14 @@ SUPPORT_NAME = "Atelier support"
 ONE_DECIMAL = 1
 
 
-def person_name(user: User | None, fallback: str) -> str:
+def full_name(user: User | None) -> str | None:
     if user is None:
-        return fallback
-    return " ".join(n for n in (user.first_name, user.last_name) if n) or fallback
+        return None
+    return " ".join(n for n in (user.first_name, user.last_name) if n) or None
+
+
+def person_name(user: User | None, fallback: str) -> str:
+    return full_name(user) or fallback
 
 
 def side_of(user: User) -> str:
@@ -79,9 +83,11 @@ class SupportService:
                 "code": row.booking_code,
                 "service_name": row.service_name,
                 "artist_name": row.artist_name,
+                "customer_name": full_name(row.booking_customer),
             }
             if t.booking_id and row.booking_code
             else None,
+            "order": {"id": t.order_id, "code": row.order_code} if t.order_id and row.order_code else None,
             "created_at": t.created_at,
             "waiting_since": t.last_requester_at if awaiting else None,
             "messages": [
@@ -116,17 +122,38 @@ class SupportService:
                 return code
         raise ConflictError("Couldn't open the ticket. Please try again.")
 
-    async def _check_issue(self, requester: User, topic: str, issue: str, booking_id: uuid.UUID | None) -> None:
+    async def _check_issue(
+        self,
+        requester: User,
+        topic: str,
+        issue: str,
+        booking_id: uuid.UUID | None,
+        order_id: uuid.UUID | None,
+    ) -> None:
         if issue not in ISSUES[topic]:
             raise ValidationError(f"Pick one of the {topic} issues")
         if topic == "booking" and booking_id is None:
             raise ValidationError("Pick the booking this is about")
+        if topic == "shop_order" and order_id is None:
+            raise ValidationError("Pick the order this is about")
+        if order_id is not None and topic != "shop_order":
+            raise ValidationError("Only shop order problems take an order")
         if booking_id and not await self.tickets.own_booking(booking_id, requester.id):
             raise NotFoundError("Booking not found")
+        if order_id and not await self.tickets.own_order(order_id, requester.id):
+            raise NotFoundError("Order not found")
 
     async def _open(
-        self, requester: User, topic: str, issue: str, booking_id, channel: str, text: str | None, author_id
+        self,
+        requester: User,
+        topic: str,
+        issue: str,
+        ids: tuple[uuid.UUID | None, uuid.UUID | None],
+        channel: str,
+        text: str | None,
+        author_id: uuid.UUID,
     ) -> uuid.UUID:
+        booking_id, order_id = ids
         now = self.clock.now()
         ticket = Ticket(
             code=await self._new_code(),
@@ -135,6 +162,7 @@ class SupportService:
             topic=topic,
             issue=issue,
             booking_id=booking_id if topic == "booking" else None,
+            order_id=order_id if topic == "shop_order" else None,
             channel=channel,
             status=TicketStatus.new,
             priority=TicketPriority.urgent if issue in URGENT_ISSUES else TicketPriority.normal,
@@ -150,9 +178,15 @@ class SupportService:
         return ticket.id
 
     async def report(self, requester: User, data: ReportIn) -> dict[str, Any]:
-        await self._check_issue(requester, data.topic, data.issue, data.booking_id)
+        await self._check_issue(requester, data.topic, data.issue, data.booking_id, data.order_id)
         ticket_id = await self._open(
-            requester, data.topic, data.issue, data.booking_id, "app", data.details or None, requester.id
+            requester,
+            data.topic,
+            data.issue,
+            (data.booking_id, data.order_id),
+            "app",
+            data.details or None,
+            requester.id,
         )
         ticket = await self._detail(ticket_id)
         urgent = ticket["priority"] == TicketPriority.urgent
@@ -169,9 +203,15 @@ class SupportService:
         requester = await self.tickets.user_by_phone(data.phone)
         if requester is None:
             raise NotFoundError("No account with that phone number")
-        await self._check_issue(requester, data.topic, data.issue, data.booking_id)
+        await self._check_issue(requester, data.topic, data.issue, data.booking_id, data.order_id)
         ticket_id = await self._open(
-            requester, data.topic, data.issue, data.booking_id, "phone", data.message, admin.id
+            requester,
+            data.topic,
+            data.issue,
+            (data.booking_id, data.order_id),
+            "phone",
+            data.message,
+            admin.id,
         )
         return await self._detail(ticket_id)
 
