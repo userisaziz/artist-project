@@ -188,6 +188,9 @@ class ReviewService:
         rows, next_cursor = await self._page([Review.status == status] if status else [], limit, cursor)
         return [admin_out(r) for r in rows], next_cursor
 
+    async def admin_get(self, review_id: uuid.UUID) -> dict:
+        return admin_out(await self._row(review_id))
+
     async def decide(self, admin: User, review_id: uuid.UUID, decision: str, note: str | None) -> dict:
         # Locked lookup in the service, not a valid_review_id dependency: the row lock belongs to this transaction.
         review = await self._locked(review_id)

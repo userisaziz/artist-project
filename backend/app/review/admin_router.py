@@ -29,6 +29,16 @@ async def list_reviews(
     return {"items": items, "next_cursor": next_cursor}
 
 
+@router.get(
+    "/{review_id}",
+    response_model=AdminReviewOut,
+    status_code=200,
+    summary="One review, in the moderation shape",
+)
+async def get_review(review_id: uuid.UUID, reviews: ReviewService = Depends(get_review_service)) -> dict:
+    return await reviews.admin_get(review_id)
+
+
 @router.post(
     "/{review_id}/decision", response_model=AdminReviewOut, summary="Publish, hide or remove a review", status_code=200
 )

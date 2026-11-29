@@ -148,6 +148,23 @@ async def test_artist_replies_and_reports(client, engine, travel):
     ).status_code == 404
 
 
+async def test_admin_fetches_one_review_in_the_queue_shape(client, engine, travel):
+    admin, artist, customer = await setup(client, engine)
+    b = await completed_booking(client, artist, customer, travel)
+    r = (await review(client, customer, b["id"], 1, "Total scam")).json()
+    url = f"/api/v1/admin/reviews/{r['id']}"
+
+    found = await client.get(url, headers=admin)
+    queued = (await client.get("/api/v1/admin/reviews", headers=admin)).json()["items"]
+    missing = await client.get("/api/v1/admin/reviews/00000000-0000-0000-0000-000000000000", headers=admin)
+    not_admin = await client.get(url, headers=customer)
+
+    assert found.status_code == 200, found.text
+    assert found.json() == queued[0]
+    assert missing.status_code == 404
+    assert not_admin.status_code == 403
+
+
 async def test_admin_decisions(client, engine, travel):
     admin, artist, customer = await setup(client, engine)
     b = await completed_booking(client, artist, customer, travel)
