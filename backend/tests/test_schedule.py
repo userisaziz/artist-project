@@ -12,7 +12,10 @@ from tests.support.catalog import seed_categories
 from tests.support.directory import IST, ist_day, slot
 
 SCHEDULE = "/api/v1/artists/me/schedule"
-DEFAULT_WEEK = [{"weekday": d, "is_open": True, "open_hour": 8, "close_hour": 20} for d in range(7)]
+DEFAULT_WEEK = [
+    {"weekday": d, "is_open": True, "open_hour": 8, "close_hour": 20, "blocks": [{"open_hour": 8, "close_hour": 20}]}
+    for d in range(7)
+]
 
 
 @pytest_asyncio.fixture(autouse=True)
@@ -21,8 +24,29 @@ async def categories_seeded(engine):
 
 
 def week(**changes: dict) -> list[dict]:
-    """The default week with some weekdays changed, e.g. `week(**{"2": {"is_open": False}})`."""
-    return [{**day, **changes.get(str(day["weekday"]), {})} for day in DEFAULT_WEEK]
+    """The default week with some weekdays changed, e.g. `week(**{"2": {"is_open": False}})`. A change to
+    open_hour/close_hour sets that day's one block, as the single-block shape does."""
+    days = []
+    for day in DEFAULT_WEEK:
+        change = changes.get(str(day["weekday"]), {})
+        if "open_hour" in change or "close_hour" in change:
+            open_hour = change.get("open_hour", day["open_hour"])
+            close_hour = change.get("close_hour", day["close_hour"])
+            change = {**change, "blocks": [{"open_hour": open_hour, "close_hour": close_hour}]}
+        days.append({**day, **change})
+    return days
+
+
+def day(weekday: int, *blocks: tuple[int, int], is_open: bool = True) -> dict:
+    """One weekday as the API reads it back: its blocks, with the first block under the legacy open/close keys."""
+    (open_hour, close_hour), *_ = blocks
+    return {
+        "weekday": weekday,
+        "is_open": is_open,
+        "open_hour": open_hour,
+        "close_hour": close_hour,
+        "blocks": [{"open_hour": o, "close_hour": c} for o, c in blocks],
+    }
 
 
 async def free_hours(client, artist: dict, days: int) -> list[int]:
@@ -117,6 +141,54 @@ async def test_availability_follows_the_hours_for_that_weekday(client, engine):
     assert (await book(client, customer, artist, slot(5, 13))).json()["message"] == "Pick one of the offered times"
     assert (await book(client, customer, artist, slot(5, 9))).status_code == 422
     assert (await book(client, customer, artist, slot(5, 12))).status_code == 201
+
+
+async def test_a_day_keeps_several_blocks_and_offers_slots_in_each(client, engine):
+    _, artist, customer = await setup(client, engine)
+    weekday = ist_day(5).weekday()
+    shuffled = {
+        "weekday": weekday,
+        "is_open": True,
+        "blocks": [{"open_hour": 14, "close_hour": 17}, {"open_hour": 9, "close_hour": 12}],
+    }
+    hours = [shuffled if d == weekday else DEFAULT_WEEK[d] for d in range(7)]
+
+    saved = await save(client, artist, hours)
+
+    assert saved.status_code == 200, saved.text
+    assert saved.json()["hours"][weekday] == day(weekday, (9, 12), (14, 17))
+    assert (await client.get(SCHEDULE, headers=artist["headers"])).json()["hours"][weekday] == day(
+        weekday, (9, 12), (14, 17)
+    )
+    # A 3 h service fits 09:00 and 14:00; 10:00 would run past the first block's 12:00 close.
+    assert await free_hours(client, artist, 5) == [9, 14]
+    assert (await book(client, customer, artist, slot(5, 12))).status_code == 422
+    assert (await book(client, customer, artist, slot(5, 14))).status_code == 201
+
+
+async def test_overlapping_blocks_are_refused_and_touching_ones_are_not(client, engine):
+    _, artist, _ = await setup(client, engine)
+    weekday = ist_day(5).weekday()
+    overlapping = [day(d, (9, 13), (12, 16)) if d == weekday else DEFAULT_WEEK[d] for d in range(7)]
+    touching = [day(d, (9, 12), (12, 16)) if d == weekday else DEFAULT_WEEK[d] for d in range(7)]
+
+    refused = await save(client, artist, overlapping)
+    accepted = await save(client, artist, touching)
+
+    assert refused.status_code == 422
+    assert "overlap" in refused.json()["message"]
+    assert accepted.status_code == 200, accepted.text
+    assert accepted.json()["hours"][weekday] == day(weekday, (9, 12), (12, 16))
+
+
+async def test_the_single_block_shape_still_saves_and_reads_back(client, engine):
+    _, artist, _ = await setup(client, engine)
+    single = [{"weekday": d, "is_open": True, "open_hour": 8, "close_hour": 20} for d in range(7)]
+
+    saved = await save(client, artist, single)
+
+    assert saved.status_code == 200, saved.text
+    assert saved.json()["hours"] == DEFAULT_WEEK
 
 
 async def test_a_closed_weekday_offers_no_slots(client, engine):

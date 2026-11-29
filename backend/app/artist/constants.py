@@ -6,6 +6,8 @@ from enum import StrEnum
 DEFAULT_OPEN_HOUR = 8  # artists who never set hours work every day 08:00-20:00
 DEFAULT_CLOSE_HOUR = 20
 WEEKDAYS = 7
+MAX_HOUR_BLOCKS = 6  # working stretches a weekday may have (a split day: lunch off, or two shifts)
+DAY_NAMES = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
 MIN_TRAVEL_RADIUS_KM = 1
 MAX_TRAVEL_RADIUS_KM = 100
 

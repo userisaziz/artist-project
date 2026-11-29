@@ -8,20 +8,16 @@ from typing import Any
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.artist import schedule_service as artist_schedule
-from app.artist.constants import DEFAULT_CLOSE_HOUR, DEFAULT_OPEN_HOUR
 from app.booking import rules
 from app.booking.repository import BookingRepository
 
 
-def open_hours_from(day: date, saved: dict[int, dict[str, Any]], off: set[date]) -> rules.OpenHours:
-    """The same answer open_hours gives, read from a preloaded week of hours and days off: None on a day off
-    or a closed weekday, the saved hours when set, the platform default otherwise."""
+def open_hours_from(day: date, saved: dict[int, list[dict[str, Any]]], off: set[date]) -> rules.OpenHours:
+    """The same answer open_hours gives, read from a preloaded week of hour rows (grouped by weekday) and days
+    off: no blocks on a day off or a closed weekday, the saved blocks when set, the default hours otherwise."""
     if day in off:
-        return None
-    row = saved.get(day.weekday())
-    if row is None:
-        return DEFAULT_OPEN_HOUR, DEFAULT_CLOSE_HOUR
-    return (row["open_hour"], row["close_hour"]) if row["is_open"] else None
+        return []
+    return artist_schedule.open_blocks(saved.get(day.weekday(), []))
 
 
 def slot_grid(

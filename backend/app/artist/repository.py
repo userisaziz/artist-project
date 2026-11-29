@@ -95,11 +95,21 @@ class ScheduleRepository:
         self.session = session
 
     async def hours(self, artist_id: uuid.UUID) -> list[ArtistWorkingHour]:
-        query = select(ArtistWorkingHour).where(ArtistWorkingHour.artist_id == artist_id)
+        query = (
+            select(ArtistWorkingHour)
+            .where(ArtistWorkingHour.artist_id == artist_id)
+            .order_by(ArtistWorkingHour.weekday, ArtistWorkingHour.open_hour)
+        )
         return list((await self.session.scalars(query)).all())
 
-    async def hour(self, artist_id: uuid.UUID, weekday: int) -> ArtistWorkingHour | None:
-        return await self.session.get(ArtistWorkingHour, (artist_id, weekday))
+    async def hours_on(self, artist_id: uuid.UUID, weekday: int) -> list[ArtistWorkingHour]:
+        """The blocks saved for one weekday, in time order; empty when the weekday uses the default hours."""
+        query = (
+            select(ArtistWorkingHour)
+            .where(ArtistWorkingHour.artist_id == artist_id, ArtistWorkingHour.weekday == weekday)
+            .order_by(ArtistWorkingHour.open_hour)
+        )
+        return list((await self.session.scalars(query)).all())
 
     async def replace_hours(self, artist_id: uuid.UUID, rows: list[ArtistWorkingHour]) -> None:
         await self.session.execute(delete(ArtistWorkingHour).where(ArtistWorkingHour.artist_id == artist_id))

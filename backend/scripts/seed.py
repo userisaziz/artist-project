@@ -1695,7 +1695,7 @@ def _start(
         hours = week[day.weekday()]
         if not hours.is_open or day in off:
             continue
-        starts = rules.slot_starts(day, (hours.open_hour, hours.close_hour), duration)
+        starts = rules.slot_starts(day, [(hours.open_hour, hours.close_hour)], duration)
         if starts:
             return starts[slot % len(starts)]
     raise ValueError(f"{tag}: {wanted.isoformat()} isn't a working day within a week for this artist")

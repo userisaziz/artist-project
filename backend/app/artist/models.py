@@ -253,7 +253,8 @@ class AadhaarReveal(Base):
 
 
 class ArtistWorkingHour(Base):
-    """One weekday of an artist's week. A weekday without a row uses the default hours (see constants.py)."""
+    """One working block of a weekday: a weekday has one row per block, and its blocks never overlap (the
+    service checks that on save). A weekday without rows uses the default hours (see constants.py)."""
 
     __tablename__ = "artist_working_hour"
 
@@ -261,8 +262,9 @@ class ArtistWorkingHour(Base):
         UUID(as_uuid=True), ForeignKey("artist_profile.id", ondelete="CASCADE"), primary_key=True
     )
     weekday: Mapped[int] = mapped_column(SmallInteger, primary_key=True)  # 0 = Monday
-    is_open: Mapped[bool] = mapped_column(Boolean, nullable=False)
-    open_hour: Mapped[int] = mapped_column(SmallInteger, nullable=False)  # closed days keep their hours too
+    # Blocks of one weekday never overlap, so their opening hours are distinct: the key is per block.
+    open_hour: Mapped[int] = mapped_column(SmallInteger, primary_key=True)
+    is_open: Mapped[bool] = mapped_column(Boolean, nullable=False)  # closed days keep their blocks too
     close_hour: Mapped[int] = mapped_column(SmallInteger, nullable=False)
 
     __table_args__ = (

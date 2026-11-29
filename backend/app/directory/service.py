@@ -272,7 +272,7 @@ class DirectoryService:
         if not services:
             return None
         shortest = min(s.duration_minutes for s in services)
-        saved = {row["weekday"]: row for row in hour_rows or []}
+        saved = artist_schedule.group_by_weekday(hour_rows or [])
         off = {date.fromisoformat(day) for day in days_off or []}
         held = [(datetime.fromisoformat(start), datetime.fromisoformat(end)) for start, end in busy or []]
         for offset in range(days):

@@ -12,6 +12,7 @@ from app.artist.constants import (
     INCLUDED_ITEM_MAX_LENGTH,
     MAX_ADDONS,
     MAX_EXPERIENCE_YEARS,
+    MAX_HOUR_BLOCKS,
     MAX_INCLUDED_ITEMS,
     MAX_PRICE_PAISE,
     MAX_QUANTITY,
@@ -308,26 +309,55 @@ class AdminCustomServicePage(APIModel):
     next_cursor: str | None
 
 
-class WorkingHour(APIModel):
-    """One weekday, IST whole hours. Closed days still carry hours, so reopening one restores them."""
+class HourBlock(APIModel):
+    """One working stretch of a day: IST whole hours, opening before it closes (24 = midnight)."""
 
-    weekday: int = Field(ge=0, le=WEEKDAYS - 1)  # 0 = Monday
-    is_open: bool
     open_hour: int = Field(ge=0, le=23)
     close_hour: int = Field(ge=1, le=24)
 
     @model_validator(mode="after")
-    def _closes_after_opening(self) -> "WorkingHour":
+    def _closes_after_opening(self) -> "HourBlock":
         if self.close_hour <= self.open_hour:
             raise ValueError("close_hour must be after open_hour")
         return self
+
+
+class WorkingHourIn(APIModel):
+    """One weekday as sent: its `blocks`. Older clients send one `open_hour`/`close_hour` pair instead, which is
+    read as a single block; when both come, `blocks` wins. Closed days still carry their blocks."""
+
+    weekday: int = Field(ge=0, le=WEEKDAYS - 1)  # 0 = Monday
+    is_open: bool
+    blocks: list[HourBlock] = Field(min_length=1, max_length=MAX_HOUR_BLOCKS)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _single_block_shape(cls, data: Any) -> Any:
+        if not isinstance(data, dict) or ("open_hour" not in data and "close_hour" not in data):
+            return data
+        legacy = {"open_hour": data.get("open_hour"), "close_hour": data.get("close_hour")}
+        rest = {k: v for k, v in data.items() if k not in ("open_hour", "close_hour")}
+        if rest.get("blocks") is None:
+            rest["blocks"] = [legacy]
+        return rest
+
+
+class WorkingHour(APIModel):
+    """One weekday as read back: its blocks in time order. `open_hour`/`close_hour` repeat the first block for
+    clients that predate multiple blocks. Closed days keep their blocks, so reopening one restores them."""
+
+    weekday: int  # 0 = Monday
+    is_open: bool
+    open_hour: int  # the first block's
+    close_hour: int
+    blocks: list[HourBlock]
 
 
 TravelRadius = Annotated[int, Field(ge=MIN_TRAVEL_RADIUS_KM, le=MAX_TRAVEL_RADIUS_KM)]
 
 
 class ScheduleIn(APIModel):
-    hours: list[WorkingHour] = Field(min_length=WEEKDAYS, max_length=WEEKDAYS)
+    hours: list[WorkingHourIn] = Field(min_length=WEEKDAYS, max_length=WEEKDAYS)
     travel_radius_km: TravelRadius | None = None  # display only; null (or left out) clears it
 
     @model_validator(mode="after")

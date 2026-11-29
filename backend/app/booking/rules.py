@@ -44,19 +44,21 @@ def check_bookable_day(day: date, now: datetime) -> None:
         raise ValidationError("Pick a date within the next two months")
 
 
-# (open_hour, close_hour) of one IST day, whole hours (close may be 24); None when the artist isn't working.
-OpenHours = tuple[int, int] | None
+# The (open_hour, close_hour) working blocks of one IST day, in time order, whole hours (close may be 24);
+# empty when the artist isn't working.
+OpenHours = list[tuple[int, int]]
 
 
 def slot_starts(day: date, hours: OpenHours, duration_minutes: int) -> list[datetime]:
-    """Hourly starts for one IST day: from opening, as long as the service is over by closing."""
-    if hours is None:
-        return []
-    open_hour, close_hour = hours
-    closing = datetime.combine(day, time(), tzinfo=IST) + timedelta(hours=close_hour)
+    """Hourly starts for one IST day, within each working block: from its opening, as long as the service is over
+    by its closing."""
     length = timedelta(minutes=duration_minutes)
-    starts = (datetime.combine(day, time(hour), tzinfo=IST) for hour in range(open_hour, close_hour))
-    return [s for s in starts if s + length <= closing]
+    starts: list[datetime] = []
+    for open_hour, close_hour in hours:
+        closing = datetime.combine(day, time(), tzinfo=IST) + timedelta(hours=close_hour)
+        block = (datetime.combine(day, time(hour), tzinfo=IST) for hour in range(open_hour, close_hour))
+        starts.extend(s for s in block if s + length <= closing)
+    return starts
 
 
 def is_after_lead_time(start: datetime, now: datetime) -> bool:
