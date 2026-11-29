@@ -1,6 +1,6 @@
 import type { BookingAddonPick } from '../../types/bookings/bookings';
-import { MAX_QUANTITY } from '../catalog/units';
-import type { ServiceAddon } from '../../types/catalog/catalog';
+import { MAX_QUANTITY, countLabel, unitWord } from '../catalog/units';
+import type { QuantityUnit, ServiceAddon } from '../../types/catalog/catalog';
 
 export const MAX_ADDON_GUESTS = 50; // backend app.booking.constants.MAX_ADDON_GUESTS
 
@@ -63,4 +63,14 @@ export function removePick(picks: BookingAddonPick[], addonId: string): BookingA
 export function parseQuantity(raw: string | undefined, min: number): number {
   const n = Number(raw);
   return Number.isInteger(n) && n >= min && n <= MAX_QUANTITY ? n : min;
+}
+
+/** "30 boxes" for a per-unit line (one with a unit); undefined for a package, whose line needs no count. */
+export function quantityLabel(quantity: number, unit: QuantityUnit | null, perUnit: boolean): string | undefined {
+  return perUnit ? countLabel(quantity, unit) : undefined;
+}
+
+/** The unit's word for a count, as the quantity picker reads it: (n) => "boxes". */
+export function quantityNoun(unit: QuantityUnit | null): (count: number) => string {
+  return (count) => unitWord(unit, count);
 }
