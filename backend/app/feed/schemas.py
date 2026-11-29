@@ -40,6 +40,14 @@ class PostIn(APIModel):
     service_id: uuid.UUID | None = None
 
 
+class PostPatch(APIModel):
+    """Edits the caption (a photo post) or the title and body (an article). Kind-specific rules are checked in the
+    service, as on create. A null caption is refused; omitting a field leaves it as it is."""
+
+    title: Annotated[str, StringConstraints(strip_whitespace=True, max_length=TITLE_MAX)] | None = None
+    text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=TEXT_MAX)] | None = None
+
+
 class PostPhotoOut(APIModel):
     url: str
     width: int

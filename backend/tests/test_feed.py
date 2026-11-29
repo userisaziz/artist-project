@@ -224,6 +224,56 @@ async def test_artist_deletes_only_their_own_post(client, engine):
     assert (await client.get(FEED, headers=customer)).json()["items"] == []
 
 
+async def test_artist_edits_a_caption_and_nothing_else_on_the_post(client, engine):
+    admin, artist, _ = await setup(client, engine)
+    rival = await approved_artist(client, engine, "+919845091002", admin, name="Meher by Riya")
+    p = (await photo_post(client, artist, caption="Priya's bridal set")).json()
+    url = f"{MINE}/{p['id']}"
+
+    edited = await client.patch(url, headers=artist["headers"], json={"text": "  Priya's bridal set, final  "})
+    not_owner = await client.patch(url, headers=rival["headers"], json={"text": "Mine now"})
+
+    assert edited.status_code == 200, edited.text
+    assert edited.json()["text"] == "Priya's bridal set, final"
+    assert {k: v for k, v in edited.json().items() if k != "text"} == {k: v for k, v in p.items() if k != "text"}
+    assert not_owner.status_code == 404
+
+
+async def test_article_edits_keep_the_title_rules_and_refresh_the_excerpt(client, engine):
+    _, artist, _ = await setup(client, engine)
+    a = (await article(client, artist)).json()
+    url = f"{MINE}/{a['id']}"
+
+    retitled = await client.patch(url, headers=artist["headers"], json={"title": "Darkest bridal stain, by Ayesha"})
+    untitled = await client.patch(url, headers=artist["headers"], json={"title": None})
+    short_title = await client.patch(url, headers=artist["headers"], json={"title": "Hi"})
+    rebodied = await client.patch(url, headers=artist["headers"], json={"text": "A short new body."})
+
+    assert retitled.json()["title"] == "Darkest bridal stain, by Ayesha"
+    assert (untitled.status_code, short_title.status_code) == (422, 422)
+    assert rebodied.json()["excerpt"] == "A short new body."
+    assert rebodied.json()["title"] == "Darkest bridal stain, by Ayesha"
+
+
+async def test_edits_follow_the_create_rules(client, engine):
+    _, artist, _ = await setup(client, engine)
+    p = (await photo_post(client, artist)).json()
+    url = f"{MINE}/{p['id']}"
+
+    responses = [
+        await client.patch(url, headers=artist["headers"], json=body)
+        for body in (
+            {"text": "   "},
+            {"text": None},
+            {"text": "x" * 2201},
+            {"title": "Photo posts have no title"},
+            {"text": "WhatsApp 98450 67890 to book"},
+        )
+    ]
+
+    assert [r.status_code for r in responses] == [422] * 5
+
+
 async def test_posting_is_rate_limited(client, engine, override):
     _, artist, _ = await setup(client, engine)
     override(posts_per_user, lambda: Limit(hits=1, window_seconds=3600))

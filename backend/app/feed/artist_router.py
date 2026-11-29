@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, Query, Response
 
 from app.core.auth import current_artist
 from app.feed.dependencies import get_feed_service, limit_posts
-from app.feed.schemas import PostIn, PostOut, PostPage
+from app.feed.schemas import PostIn, PostOut, PostPage, PostPatch
 from app.feed.service import FeedService
 from app.shared.responses import errors
 from app.user.models import User
@@ -35,6 +35,16 @@ async def list_my_posts(
 ) -> dict:
     items, next_cursor = await feed.mine(user, limit, cursor)
     return {"items": items, "next_cursor": next_cursor}
+
+
+@router.patch("/{post_id}", response_model=PostOut, status_code=200, summary="Edit my post's caption or article text")
+async def edit_post(
+    post_id: uuid.UUID,
+    body: PostPatch,
+    user: User = Depends(current_artist),
+    feed: FeedService = Depends(get_feed_service),
+) -> dict:
+    return await feed.update(user, post_id, body)
 
 
 @router.delete("/{post_id}", status_code=204, summary="Delete one of my posts", response_class=Response)

@@ -25,7 +25,7 @@ from app.feed.constants import (
 )
 from app.feed.models import Post, PostPhoto
 from app.feed.repository import NOT_FEATURED, OPEN_REPORTS, VISIBLE, FeedRepository, PostRow, followed_by, matching
-from app.feed.schemas import PhotoIn, PostIn
+from app.feed.schemas import PhotoIn, PostIn, PostPatch
 from app.feed.utils import excerpt, read_minutes
 from app.notification import service as notification_service
 from app.review import filters as review_filters
@@ -154,6 +154,40 @@ class FeedService:
         if row is None:
             raise NotFoundError("Post not found")
         return (await self._out([row], full=True))[0]
+
+    async def update(self, user: User, post_id: uuid.UUID, patch: PostPatch) -> dict[str, Any]:
+        """Edits the caption or the article's title and body. Nothing else on the post changes: likes, moderation
+        and the photos stay as they were."""
+        post = await self.posts.own_post(post_id, await approved_artist_id(self.session, user))
+        if post is None:
+            raise NotFoundError("Post not found")
+        changes = patch.model_dump(exclude_unset=True)
+        title = changes.get("title", post.title)
+        text = changes.get("text", post.text)
+        self._check_edit(post.kind, title, text)
+        if post.kind == PostKind.article:
+            post.title = title
+        post.text = text
+        await self.session.flush()
+        row = await self.posts.row(None, post.id)
+        if row is None:
+            raise NotFoundError("Post not found")
+        return (await self._out([row], full=True))[0]
+
+    @staticmethod
+    def _check_edit(kind: PostKind, title: str | None, text: str | None) -> None:
+        """The create rules for a post of this kind, applied to its edited title and caption."""
+        if text is None:
+            raise ValidationError("A caption or article body can't be blank")
+        if kind == PostKind.photos:
+            if len(text) > CAPTION_MAX:
+                raise ValidationError(f"Captions stop at {CAPTION_MAX} characters")
+            if title is not None:
+                raise ValidationError("Photo posts have photos and a caption, no title")
+        elif not title or len(title) < TITLE_MIN:
+            raise ValidationError("An article needs a title")
+        if review_filters.review_flag(f"{title or ''}\n{text}"):
+            raise ValidationError("Posts can't include phone numbers, emails, links or blocked words")
 
     async def mine(self, user: User, limit: int, cursor: str | None):
         artist_id = await approved_artist_id(self.session, user)
