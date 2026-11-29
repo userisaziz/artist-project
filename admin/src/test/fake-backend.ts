@@ -56,7 +56,7 @@ export function customService(overrides: Partial<CustomServiceItem> = {}): Custo
 
 // ₹5,500 service + ₹99 fee = ₹5,599; 30% deposit ₹1,680, balance ₹3,919; 10% commission ₹550, so the artist earns ₹4,950.
 export function booking(overrides: Partial<AdminBooking> = {}): AdminBooking {
-  return {
+  const b: AdminBooking = {
     id: 'b-1', code: 'BK-7F3K2Q', status: 'requested', start_at: '2026-10-20T05:30:00Z', end_at: '2026-10-20T08:30:00Z',
     address: '12 Residency Road, Bangalore', note: 'Gate code 4512', service_id: 's-1', service_name: 'Bridal Classic', duration_minutes: 180,
     quantity: 1, quantity_unit: null, answers: [], addons: [], review: null, reschedule: null, reschedule_declined_reason: null,
@@ -67,6 +67,41 @@ export function booking(overrides: Partial<AdminBooking> = {}): AdminBooking {
     responded_at: null, cancelled_at: null, completed_at: null,
     decline_reason: null, cancel_reason: null, cancelled_by: null, refund_due: null, created_at: '2026-10-17T04:11:00Z', ...overrides,
   }
+  // A single-item booking unless the test passes its own items: the one item mirrors the legacy fields.
+  return {
+    ...b,
+    items: overrides.items ?? [{
+      id: `${b.id}-i1`, service_id: b.service_id, service_name: b.service_name, duration_minutes: b.duration_minutes,
+      unit_price_paise: Math.round((b.subtotal_paise - b.addons.reduce((sum, a) => sum + a.line_paise, 0)) / b.quantity), quantity: b.quantity, quantity_unit: b.quantity_unit,
+      addons: b.addons, answers: b.answers, line_paise: b.subtotal_paise,
+    }],
+  }
+}
+
+// Bridal Classic ₹5,500 + Glitter ₹1,000, then 40 guest hands at ₹150 = ₹6,000 + Haldi kit ₹500: ₹13,000 subtotal + ₹99 fee.
+export function multiItemBooking(overrides: Partial<AdminBooking> = {}): AdminBooking {
+  return booking({
+    id: 'b-m', code: 'BK-M2XQ8R', service_name: 'Bridal Classic + 1 more', duration_minutes: 300,
+    answers: [{ key: 'occasion', label: 'Occasion', value: 'Wedding', unit: null }],
+    addons: [
+      { name: 'Glitter', unit_price_paise: 20000, per_person: true, guests: 5, line_paise: 100000 },
+      { name: 'Haldi kit', unit_price_paise: 50000, per_person: false, guests: 1, line_paise: 50000 },
+    ],
+    subtotal_paise: 1300000, total_paise: 1309900, deposit_paise: 393000, balance_paise: 916900, commission_paise: 130000, artist_earning_paise: 1170000,
+    items: [
+      {
+        id: 'b-m-i1', service_id: 's-1', service_name: 'Bridal Classic', duration_minutes: 180, unit_price_paise: 550000, quantity: 1, quantity_unit: null,
+        addons: [{ name: 'Glitter', unit_price_paise: 20000, per_person: true, guests: 5, line_paise: 100000 }],
+        answers: [{ key: 'occasion', label: 'Occasion', value: 'Wedding', unit: null }], line_paise: 650000,
+      },
+      {
+        id: 'b-m-i2', service_id: 's-2', service_name: 'Guest Mehendi', duration_minutes: 120, unit_price_paise: 15000, quantity: 40, quantity_unit: 'person',
+        addons: [{ name: 'Haldi kit', unit_price_paise: 50000, per_person: false, guests: 1, line_paise: 50000 }],
+        answers: [{ key: 'design', label: 'Design', value: 'Arabic', unit: null }], line_paise: 650000,
+      },
+    ],
+    ...overrides,
+  })
 }
 
 export function review(overrides: Partial<AdminReview> = {}): AdminReview {

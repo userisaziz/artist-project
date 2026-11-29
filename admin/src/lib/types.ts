@@ -223,6 +223,20 @@ export interface FieldAnswer {
   unit: string | null
 }
 
+/** One service on a booking, in the customer's order; line_paise (unit price x quantity + its add-ons) is in subtotal_paise. */
+export interface BookingItem {
+  id: string
+  service_id: string | null // null once the artist deleted that service
+  service_name: string
+  duration_minutes: number
+  unit_price_paise: number
+  quantity: number // units for a per-unit service, else 1
+  quantity_unit: QuantityUnit | null
+  addons: BookingAddon[]
+  answers: FieldAnswer[]
+  line_paise: number
+}
+
 /** The customer's pending ask to move a booking; the booking keeps its own times until the artist accepts. */
 export interface BookingReschedule {
   start_at: string
@@ -240,13 +254,15 @@ export interface Booking {
   end_at: string
   address: string
   note: string | null
-  service_id: string | null // null once the artist deleted that service
-  service_name: string
-  duration_minutes: number
-  quantity: number // units for a per-unit service, else 1
-  quantity_unit: QuantityUnit | null // what `quantity` counts, for a per-unit service
-  answers: FieldAnswer[] // the customer's answers to the booking fields
-  addons: BookingAddon[]
+  /** The services booked, at least one. Optional until every backend sends it; the legacy fields below summarise it. */
+  items?: BookingItem[]
+  service_id: string | null // first item's service
+  service_name: string // first item's name, plus " + N more" when several
+  duration_minutes: number // all items together
+  quantity: number // first item's
+  quantity_unit: QuantityUnit | null // first item's
+  answers: FieldAnswer[] // first item's
+  addons: BookingAddon[] // every item's, flattened
   artist: { id: string; business_name: string; photo_url: string | null; city: string }
   customer: { id: string; first_name: string | null; last_name: string | null }
   subtotal_paise: number

@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { booking, calls, db, installFakeBackend, json } from '@/test/fake-backend'
+import { booking, calls, db, installFakeBackend, json, multiItemBooking } from '@/test/fake-backend'
 import { renderSignedIn } from '@/test/render-app'
 
 beforeEach(() => {
@@ -94,7 +94,9 @@ it('booking detail shows the quantity, add-ons, answers, review and a pending re
   })]
   renderSignedIn('/bookings/b-1')
   expect(await screen.findByRole('heading', { name: 'BK-7F3K2Q' })).toBeInTheDocument()
-  expect(screen.getByText('40 people')).toBeInTheDocument()
+  const item = screen.getByRole('region', { name: 'Bridal Classic' })
+  expect(within(item).getByText('40 people')).toBeInTheDocument()
+  expect(screen.getByRole('heading', { name: 'Service' })).toBeInTheDocument()
   expect(screen.getByText('4/5 · Published')).toBeInTheDocument()
   const answers = screen.getByRole('region', { name: 'Customer’s answers' })
   expect(within(answers).getByText('Haldi')).toBeInTheDocument()
@@ -104,6 +106,47 @@ it('booking detail shows the quantity, add-ons, answers, review and a pending re
   expect(addon).toHaveTextContent('5')
   expect(addon).toHaveTextContent('₹1,000')
   expect(screen.getByRole('status')).toHaveTextContent(/Reschedule requested: Thu, 22 Oct, 11:00 am/i)
+})
+
+it('booking detail lists each service of a multi-service booking with its own add-ons, answers and line total', async () => {
+  db.bookings = [multiItemBooking()]
+  const user = userEvent.setup()
+  renderSignedIn('/bookings/b-m')
+  expect(await screen.findByRole('heading', { name: 'BK-M2XQ8R' })).toBeInTheDocument()
+  const services = screen.getByRole('region', { name: 'Services' })
+  expect(within(services).getByRole('heading', { name: 'Services (2)' })).toBeInTheDocument()
+  expect(services).toHaveTextContent('Total duration 5 hr')
+
+  const bridal = within(services).getByRole('region', { name: 'Bridal Classic' })
+  expect(bridal).toHaveTextContent('₹5,500') // unit price, a package
+  expect(bridal).toHaveTextContent('₹6,500') // line total with its add-on
+  expect(bridal).toHaveTextContent('3 hr')
+  expect(within(within(bridal).getByRole('region', { name: 'Add-ons' })).getByRole('row', { name: /Glitter/ })).toHaveTextContent('₹1,000')
+  expect(within(within(bridal).getByRole('region', { name: 'Customer’s answers' })).getByText('Wedding')).toBeInTheDocument()
+  expect(within(bridal).queryByText('Haldi kit')).not.toBeInTheDocument()
+
+  const guests = within(services).getByRole('region', { name: 'Guest Mehendi' })
+  expect(guests).toHaveTextContent('40 people')
+  expect(guests).toHaveTextContent('₹150 / person')
+  expect(guests).toHaveTextContent('₹6,500')
+  expect(within(within(guests).getByRole('region', { name: 'Add-ons' })).getByRole('row', { name: /Haldi kit/ })).toHaveTextContent('₹500')
+  expect(within(within(guests).getByRole('region', { name: 'Customer’s answers' })).getByText('Arabic')).toBeInTheDocument()
+  expect(within(guests).queryByText('Glitter')).not.toBeInTheDocument()
+
+  await user.click(screen.getByRole('tab', { name: 'Payment' }))
+  const payment = (label: string) => screen.getByText(label).closest('div') as HTMLElement
+  expect(within(payment('Services')).getByText('₹13,000')).toBeInTheDocument()
+  expect(within(payment('Total')).getByText('₹13,099')).toBeInTheDocument()
+})
+
+it('booking detail reads an older response without items as its one service', async () => {
+  const { items: _items, ...legacy } = booking({ quantity: 10, quantity_unit: 'piece', subtotal_paise: 500000 })
+  db.overrides['/admin/bookings/b-1'] = () => json(200, legacy)
+  renderSignedIn('/bookings/b-1')
+  const item = await screen.findByRole('region', { name: 'Bridal Classic' })
+  expect(item).toHaveTextContent('10 pieces')
+  expect(item).toHaveTextContent('₹500 / piece')
+  expect(screen.getByRole('heading', { name: 'Service' })).toBeInTheDocument()
 })
 
 it('shows an error state when bookings fails to load', async () => {

@@ -1,13 +1,12 @@
-import { Panel } from '@/components/console/panel'
 import { rupees } from '@/lib/format'
 import type { BookingAddon } from '@/lib/types'
 
-/** Add-ons booked with the service; each line is already counted in the booking's subtotal. */
+/** Add-ons booked with one service; each line is already counted in that service's line total. */
 export function BookingAddons({ addons }: { addons: BookingAddon[] }) {
   if (addons.length === 0) return null
   return (
-    <Panel className="px-5 py-[18px]" aria-label="Add-ons">
-      <h2 className="mb-3.5 text-sm font-bold">Add-ons</h2>
+    <section aria-label="Add-ons">
+      <h4 className="mb-1 text-[11.5px] text-muted-foreground">Add-ons</h4>
       <table className="w-full text-[13px]">
         <thead>
           <tr className="text-left text-[11px] font-bold tracking-[0.06em] text-muted-foreground uppercase">
@@ -28,6 +27,6 @@ export function BookingAddons({ addons }: { addons: BookingAddon[] }) {
           ))}
         </tbody>
       </table>
-    </Panel>
+    </section>
   )
 }

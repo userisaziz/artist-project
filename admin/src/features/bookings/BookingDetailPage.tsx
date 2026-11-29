@@ -12,15 +12,15 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { RejectReasonDialog } from '@/components/RejectReasonDialog'
 import { ApiError } from '@/lib/api'
 import { toastError } from '@/lib/notify'
-import { duration, istDateTime, istTimeOnly, quantityOf, rupees } from '@/lib/format'
+import { duration, istDateTime, istTimeOnly, rupees } from '@/lib/format'
 import type { AdminBooking } from '@/lib/types'
-import { BookingAddons } from './BookingAddons'
-import { BookingAnswers } from './BookingAnswers'
+import { BookingItems } from './BookingItems'
 import { RescheduleBanner } from './RescheduleBanner'
 import { BookingTimeline } from './BookingTimeline'
 import { useBooking, useCancelBooking } from './queries'
 import { BookingStatusPill } from './BookingStatusPill'
 import { customerName, isOpen } from './status'
+import { itemsOf } from './items'
 
 export function BookingDetailPage() {
   const { id = '' } = useParams()
@@ -57,8 +57,6 @@ export function BookingDetailPage() {
     ['Customer', customerName(b.customer)],
     ['Customer phone', b.customer.phone],
     ['Artist', <Link key="artist" to={artistPath(b.artist.id)} className="hover:text-primary">{b.artist.business_name}</Link>],
-    ['Service', b.service_name],
-    ...(b.quantity_unit ? [['Quantity', quantityOf(b.quantity, b.quantity_unit)] as [string, ReactNode]] : []),
     ['Duration', duration(b.duration_minutes)],
     ['When (IST)', `${istDateTime(b.start_at)} – ${istTimeOnly(b.end_at)}`],
     ['City', b.artist.city],
@@ -114,8 +112,7 @@ export function BookingDetailPage() {
                   ))}
                 </dl>
               </Panel>
-              <BookingAnswers answers={b.answers} />
-              <BookingAddons addons={b.addons} />
+              <BookingItems booking={b} />
             </TabsContent>
             <TabsContent value="payment"><PaymentCard booking={b} /></TabsContent>
           </div>
@@ -163,7 +160,7 @@ function PaymentCard({ booking: b }: { booking: AdminBooking }) {
     <Panel className="px-5 py-[18px]">
       <h2 className="mb-3.5 text-sm font-bold">Payment</h2>
       <div className="space-y-3 text-[13px]">
-        <Row label="Service" value={rupees(b.subtotal_paise)} />
+        <Row label={itemsOf(b).length > 1 ? 'Services' : 'Service'} value={rupees(b.subtotal_paise)} />
         <Row label="Platform fee" value={b.platform_fee_paise ? rupees(b.platform_fee_paise) : 'Waived'} />
         <Row label="Total" value={<span className="font-semibold">{rupees(b.total_paise)}</span>} />
         <Separator />

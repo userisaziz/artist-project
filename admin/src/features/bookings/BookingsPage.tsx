@@ -17,6 +17,7 @@ import { trend } from '@/lib/trend'
 import { useDebouncedValue } from '@/lib/use-debounced-value'
 import type { AdminBooking, BookingStatus } from '@/lib/types'
 import { BookingStatusPill } from './BookingStatusPill'
+import { itemsOf } from './items'
 import { useBookingKpis, useBookings } from './queries'
 import { BOOKING_STATUSES, customerName, isBookingStatus } from './status'
 
@@ -101,6 +102,7 @@ function BookingKpis() {
 
 function BookingRow({ booking: b }: { booking: AdminBooking }) {
   const customer = customerName(b.customer)
+  const items = itemsOf(b)
   return (
     <GridRow columns={COLUMNS} to={bookingPath(b.id)}>
       <div className="flex min-w-0 items-center gap-2.5">
@@ -110,7 +112,7 @@ function BookingRow({ booking: b }: { booking: AdminBooking }) {
           <div className="truncate text-[11.5px] text-muted-foreground">Created {dateTime(b.created_at)}</div>
         </div>
       </div>
-      <span className="truncate">{b.artist.business_name} · {b.service_name}</span>
+      <span className="truncate" title={items.length > 1 ? items.map((i) => i.service_name).join(', ') : undefined}>{b.artist.business_name} · {b.service_name}</span>
       <span className="truncate">{istDateTime(b.start_at)}</span>
       <span className="truncate">{b.artist.city}</span>
       <span className="truncate tabular-nums">{rupees(b.total_paise)}</span>
