@@ -4,6 +4,7 @@ from datetime import date
 from fastapi import APIRouter, Depends, Query
 
 from app.artist.models import ArtistProfile
+from app.booking.constants import MAX_BOOKING_ITEMS
 from app.directory.dependencies import get_directory_service, limit_public_reads, search_filters, valid_artist_id
 from app.directory.schemas import ArtistCardPage, ArtistPublic, AvailabilityOut
 from app.directory.service import DirectoryService
@@ -46,10 +47,14 @@ async def get_artist(artist_id: uuid.UUID, directory: DirectoryService = Depends
 
 
 @router.get(
-    "/{artist_id}/availability", response_model=AvailabilityOut, summary="Bookable slots for one day", status_code=200
+    "/{artist_id}/availability",
+    response_model=AvailabilityOut,
+    summary="Bookable slots for one day",
+    description="Repeat `service_id` for a booking of several services: each slot fits all of them back to back.",
+    status_code=200,
 )
 async def get_availability(
-    service_id: uuid.UUID,
+    service_id: list[uuid.UUID] = Query(..., min_length=1, max_length=MAX_BOOKING_ITEMS),
     artist: ArtistProfile = Depends(valid_artist_id),
     date: date = Query(..., description="An IST calendar date, YYYY-MM-DD"),
     directory: DirectoryService = Depends(get_directory_service),

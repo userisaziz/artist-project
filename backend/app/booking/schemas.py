@@ -2,12 +2,12 @@
 
 import uuid
 from datetime import date, datetime
-from typing import Any
+from typing import Any, Self
 
-from pydantic import AwareDatetime, Field, field_validator
+from pydantic import AwareDatetime, Field, field_validator, model_validator
 
 from app.artist.constants import MAX_QUANTITY, QuantityUnit
-from app.booking.constants import MAX_ADDON_GUESTS, MAX_BOOKING_ADDONS
+from app.booking.constants import MAX_ADDON_GUESTS, MAX_BOOKING_ADDONS, MAX_BOOKING_ITEMS
 from app.catalog.fields import FieldAnswer
 from app.shared.enums import BookingStatus, ReviewStatus
 from app.shared.schemas import APIModel
@@ -26,15 +26,52 @@ class BookingAddonOut(APIModel):
     line_paise: int  # unit price x guests; already counted in subtotal_paise
 
 
-class BookingIn(APIModel):
-    artist_id: uuid.UUID
+class BookingItemIn(APIModel):
+    """One of the artist's services in a booking, with its own quantity, add-ons and answers."""
+
     service_id: uuid.UUID
+    quantity: int = Field(default=1, ge=1, le=MAX_QUANTITY)  # units, for a per-unit service (people, pieces…)
+    addons: list[BookingAddonIn] = Field(default_factory=list, max_length=MAX_BOOKING_ADDONS)
+    answers: dict[str, Any] = Field(default_factory=dict)  # the service's booking fields, by key
+
+
+class BookingIn(APIModel):
+    """Either `items` (one or more services), or the single-service shape: `service_id` with `quantity`, `addons`
+    and `answers` at the top level. The single-service shape is read as one item, so `items` is always set after
+    validation."""
+
+    artist_id: uuid.UUID
     start_at: datetime
     address: str = Field(min_length=1, max_length=300)
     note: str | None = Field(default=None, max_length=500)
+    items: list[BookingItemIn] | None = Field(default=None, min_length=1, max_length=MAX_BOOKING_ITEMS)
+    service_id: uuid.UUID | None = None
     addons: list[BookingAddonIn] = Field(default_factory=list, max_length=MAX_BOOKING_ADDONS)
-    quantity: int = Field(default=1, ge=1, le=MAX_QUANTITY)  # units, for a per-unit service (people, pieces…)
-    answers: dict[str, Any] = Field(default_factory=dict)  # the subcategory's booking fields, by key
+    quantity: int = Field(default=1, ge=1, le=MAX_QUANTITY)
+    answers: dict[str, Any] = Field(default_factory=dict)
+
+    @model_validator(mode="after")
+    def _one_shape(self) -> Self:
+        if self.items is None:
+            if self.service_id is None:
+                raise ValueError("Pick a service")
+            self.items = [
+                BookingItemIn(
+                    service_id=self.service_id, quantity=self.quantity, addons=self.addons, answers=self.answers
+                )
+            ]
+            return self
+        # Top-level service details next to items would be silently dropped, so they are refused.
+        if self.service_id is not None or self.addons or self.answers or self.quantity != 1:
+            raise ValueError("Send either items or service_id, not both")
+        if len({i.service_id for i in self.items}) != len(self.items):
+            raise ValueError("Pick each service once")
+        return self
+
+    @property
+    def booked_items(self) -> list[BookingItemIn]:
+        """The services asked for, in order (always at least one once validated)."""
+        return self.items or []
 
     @field_validator("address")
     @classmethod
@@ -95,6 +132,19 @@ class BookingReview(APIModel):
     status: ReviewStatus
 
 
+class BookingItemOut(APIModel):
+    id: uuid.UUID
+    service_id: uuid.UUID | None  # None once that service is deleted
+    service_name: str
+    duration_minutes: int
+    unit_price_paise: int
+    quantity: int
+    quantity_unit: QuantityUnit | None
+    addons: list[BookingAddonOut]
+    answers: list[FieldAnswer]  # the customer's answers to this service's booking fields, as asked
+    line_paise: int  # unit price x quantity plus this item's add-on lines
+
+
 class BookingOut(APIModel):
     id: uuid.UUID
     code: str
@@ -103,12 +153,14 @@ class BookingOut(APIModel):
     end_at: datetime
     address: str
     note: str | None
-    service_id: uuid.UUID | None  # the artist service it was booked for; None once that service is deleted
-    service_name: str
-    duration_minutes: int
-    quantity: int  # units for a per-unit service (people, pieces…), else 1
+    items: list[BookingItemOut]  # the services booked (at least one), in the order picked
+    # Summary of `items`, for single-service readers:
+    service_id: uuid.UUID | None  # the first item's service; None once that service is deleted
+    service_name: str  # the first item's name, plus " + N more" when there are more items
+    duration_minutes: int  # all items together
+    quantity: int  # the first item's units for a per-unit service (people, pieces…), else 1
     quantity_unit: QuantityUnit | None  # what `quantity` counts, for a per-unit service
-    answers: list[FieldAnswer]  # the customer's answers to the booking fields, as asked
+    answers: list[FieldAnswer]  # the first item's answers to its booking fields, as asked
     artist: BookingArtist
     customer: BookingCustomer
     subtotal_paise: int
@@ -118,7 +170,7 @@ class BookingOut(APIModel):
     balance_paise: int
     commission_paise: int | None  # None when shown to the customer
     artist_earning_paise: int | None
-    addons: list[BookingAddonOut]
+    addons: list[BookingAddonOut]  # every item's add-ons, in item order
     deposit_paid_at: datetime | None
     expires_at: datetime
     responded_at: datetime | None

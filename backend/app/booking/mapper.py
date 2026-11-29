@@ -3,6 +3,7 @@
 from datetime import datetime
 from typing import Any, Literal
 
+from app.booking.models import BookingAddon
 from app.booking.repository import BookingRow
 from app.booking.utils import reschedule_pending
 from app.review.filters import review_window_open
@@ -11,6 +12,16 @@ from app.shared.enums import BookingStatus
 from app.upload.service import ImageStorage
 
 View = Literal["customer", "artist", "admin"]  # who a booking is shown to
+
+
+def addon_out(a: BookingAddon) -> dict[str, Any]:
+    return {
+        "name": a.name,
+        "unit_price_paise": a.unit_price_paise,
+        "per_person": a.per_person,
+        "guests": a.guests,
+        "line_paise": a.line_paise,
+    }
 
 
 def booking_out(row: BookingRow, storage: ImageStorage, view: View, now: datetime) -> dict[str, Any]:
@@ -36,6 +47,21 @@ def booking_out(row: BookingRow, storage: ImageStorage, view: View, now: datetim
         "end_at": b.end_at,
         "address": b.address,
         "note": b.note,
+        "items": [
+            {
+                "id": i.id,
+                "service_id": i.service_id,
+                "service_name": i.service_name,
+                "duration_minutes": i.duration_minutes,
+                "unit_price_paise": i.unit_price_paise,
+                "quantity": i.quantity,
+                "quantity_unit": i.quantity_unit,
+                "addons": [addon_out(a) for a in i.addons],
+                "answers": i.answers,
+                "line_paise": i.line_paise,
+            }
+            for i in b.items
+        ],
         "service_id": b.service_id,
         "service_name": b.service_name,
         "duration_minutes": b.duration_minutes,
@@ -56,16 +82,7 @@ def booking_out(row: BookingRow, storage: ImageStorage, view: View, now: datetim
         "balance_paise": b.balance_paise,
         "commission_paise": None if margin_hidden else b.commission_paise,
         "artist_earning_paise": None if margin_hidden else b.artist_earning_paise,
-        "addons": [
-            {
-                "name": a.name,
-                "unit_price_paise": a.unit_price_paise,
-                "per_person": a.per_person,
-                "guests": a.guests,
-                "line_paise": a.line_paise,
-            }
-            for a in b.addons
-        ],
+        "addons": [addon_out(a) for a in b.addons],
         "deposit_paid_at": b.deposit_paid_at,
         "expires_at": b.expires_at,
         "responded_at": b.responded_at,

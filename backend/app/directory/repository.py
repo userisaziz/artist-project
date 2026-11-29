@@ -12,7 +12,7 @@ from sqlalchemy.orm import defaultload, raiseload
 
 from app.artist.models import ArtistDayOff, ArtistProfile, ArtistServiceItem, ArtistWorkingHour, artist_categories
 from app.booking import rules as booking_rules
-from app.booking.models import Booking
+from app.booking.models import Booking, BookingItem
 from app.booking.repository import holds_slot, reschedule_pending
 from app.catalog.models import Area, Category, ServiceTemplate
 from app.chat.constants import ChatSide, MessageModeration
@@ -221,14 +221,16 @@ class DirectoryRepository:
             .where(Booking.artist_id == artist_id, Booking.status == BookingStatus.completed)
             .scalar_subquery()
         )
+        # Every service on a completed booking counts, not only its first.
         finished = (
-            select(Booking.service_id.label("service_id"), func.count().label("n"))
+            select(BookingItem.service_id.label("service_id"), func.count().label("n"))
+            .join(Booking, Booking.id == BookingItem.booking_id)
             .where(
                 Booking.artist_id == artist_id,
                 Booking.status == BookingStatus.completed,
-                Booking.service_id.is_not(None),
+                BookingItem.service_id.is_not(None),
             )
-            .group_by(Booking.service_id)
+            .group_by(BookingItem.service_id)
             .subquery()
         )
         per_service = select(func.json_object_agg(finished.c.service_id, finished.c.n)).scalar_subquery()

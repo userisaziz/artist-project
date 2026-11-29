@@ -1,4 +1,4 @@
-"""A customer's booking request for one artist service."""
+"""A customer's booking request for one or more of an artist's services (its items), at one time."""
 
 import uuid
 from datetime import datetime
@@ -22,7 +22,11 @@ RESCHEDULE_ALL_OR_NONE = (
 
 class Booking(Base, TimestampMixin):
     """Service name, duration and every money figure are copied in at request time:
-    later edits to the service or to fee settings never change an existing booking."""
+    later edits to the service or to fee settings never change an existing booking.
+
+    The services booked are its items (1..MAX_BOOKING_ITEMS). The service columns here summarise them for
+    readers that predate items: service_id, quantity, quantity_unit and answers are the first item's,
+    service_name is the first item's name plus " + N more", duration_minutes is the items' total."""
 
     __tablename__ = "booking"
     __mapper_args__ = {"eager_defaults": True}
@@ -63,7 +67,12 @@ class Booking(Base, TimestampMixin):
     total_paise: Mapped[int] = mapped_column(Integer, nullable=False)
     deposit_paise: Mapped[int] = mapped_column(Integer, nullable=False)
     commission_paise: Mapped[int] = mapped_column(Integer, nullable=False)
-    # Picked add-ons, copied at request time; their lines are already inside subtotal_paise.
+    # The services booked, in the order the customer picked them.
+    items: Mapped[list["BookingItem"]] = relationship(
+        lazy="selectin", order_by="BookingItem.sort_order", cascade="all, delete-orphan"
+    )
+    # Every item's picked add-ons, copied at request time, in item order (sort_order runs across the booking);
+    # their lines are already inside subtotal_paise.
     addons: Mapped[list["BookingAddon"]] = relationship(
         lazy="selectin", order_by="BookingAddon.sort_order", cascade="all, delete-orphan"
     )
@@ -126,8 +135,46 @@ class Booking(Base, TimestampMixin):
         return self.subtotal_paise - self.commission_paise
 
 
+class BookingItem(Base):
+    """One service on a booking: name, duration and price copied from the service, so later edits never change it.
+    line_paise is the unit price times quantity plus this item's add-on lines."""
+
+    __tablename__ = "booking_item"
+    __mapper_args__ = {"eager_defaults": True}
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, server_default=sa.text("gen_random_uuid()")
+    )
+    booking_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("booking.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    service_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("artist_service_item.id", ondelete="SET NULL"), index=True
+    )
+    service_name: Mapped[str] = mapped_column(String(120), nullable=False)
+    duration_minutes: Mapped[int] = mapped_column(Integer, nullable=False)
+    unit_price_paise: Mapped[int] = mapped_column(Integer, nullable=False)
+    quantity: Mapped[int] = mapped_column(Integer, nullable=False)
+    quantity_unit: Mapped[str | None] = mapped_column(String(10))
+    line_paise: Mapped[int] = mapped_column(Integer, nullable=False)
+    # The customer's answers to this service's booking fields, with their labels as asked (app.catalog.fields).
+    answers: Mapped[list[dict]] = mapped_column(JSONB, nullable=False, default=list, server_default=sa.text("'[]'"))
+    sort_order: Mapped[int] = mapped_column(Integer, nullable=False)
+    # This item's share of Booking.addons: the same rows (the booking owns them and their deletion).
+    addons: Mapped[list["BookingAddon"]] = relationship(lazy="selectin", order_by="BookingAddon.sort_order")
+
+    __table_args__ = (
+        sa.CheckConstraint("duration_minutes > 0", name="duration_positive"),
+        sa.CheckConstraint("unit_price_paise >= 0", name="unit_price_non_negative"),
+        sa.CheckConstraint("quantity >= 1", name="quantity_positive"),
+        # The add-on lines live in booking_addon, so only the units part of the line is checkable here.
+        sa.CheckConstraint("line_paise >= unit_price_paise * quantity", name="line_covers_units"),
+    )
+
+
 class BookingAddon(Base):
-    """One picked add-on on a booking: name and price copied from the service, so later edits never reprice it."""
+    """One picked add-on on a booking item: name and price copied from the service, so later edits never reprice it.
+    Belongs to the booking (which writes it) and to one of its items."""
 
     __tablename__ = "booking_addon"
     __mapper_args__ = {"eager_defaults": True}
@@ -137,6 +184,9 @@ class BookingAddon(Base):
     )
     booking_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("booking.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    booking_item_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("booking_item.id", ondelete="CASCADE"), nullable=False, index=True
     )
     addon_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("artist_service_addon.id", ondelete="SET NULL"), index=True

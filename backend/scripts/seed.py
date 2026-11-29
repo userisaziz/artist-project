@@ -1848,17 +1848,21 @@ async def seed_bookings(
                 booking_service.NewBooking(
                     customer_id=users[row.customer].id,
                     artist_id=artist.id,
-                    service_id=item.id,
-                    service_name=item.display_name,
-                    duration_minutes=item.duration_minutes,
                     start_at=start,
                     address=row.place or _ADDRESS_BY_PHONE[row.customer],
                     note=row.note,
-                    price_paise=item.price_paise * row.guests + sum(line.line_paise for line in lines),
-                    addons=lines,
-                    quantity=row.guests,
-                    quantity_unit=item.quantity_unit if item.pricing_unit == PricingUnit.per_unit else None,
-                    answers=tuple(catalog_fields.answer_snapshot(fields, answers)),
+                    items=(
+                        booking_service.NewBookingItem(
+                            service_id=item.id,
+                            service_name=item.display_name,
+                            duration_minutes=item.duration_minutes,
+                            unit_price_paise=item.price_paise,
+                            quantity=row.guests,
+                            quantity_unit=item.quantity_unit if item.pricing_unit == PricingUnit.per_unit else None,
+                            addons=lines,
+                            answers=tuple(catalog_fields.answer_snapshot(fields, answers)),
+                        ),
+                    ),
                 ),
             )
             booking.code = code

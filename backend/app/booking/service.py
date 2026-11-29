@@ -23,10 +23,10 @@ from app.artist.models import ArtistServiceItem
 from app.booking import notices, rules
 from app.booking.config import BookingSettings
 from app.booking.mapper import View, booking_out
-from app.booking.models import Booking, BookingAddon
+from app.booking.models import Booking, BookingAddon, BookingItem
 from app.booking.repository import CLEARED_RESCHEDULE, BookingRepository, BookingRow
 from app.booking.repository import reschedule_pending as reschedule_pending_clause
-from app.booking.schemas import BookingAddonIn, BookingIn
+from app.booking.schemas import BookingAddonIn, BookingIn, BookingItemIn
 from app.booking.utils import clean_reason, ist_month_start, new_code, reschedule_pending, shift_month
 from app.catalog import fields as catalog_fields
 from app.core.exceptions import ConflictError, NotFoundError, ValidationError
@@ -101,22 +101,54 @@ async def cancel_upcoming_for_deleted_account(
 
 
 @dataclass(frozen=True)
-class NewBooking:
-    """What a new booking is made of; money is worked out from `price_paise` by the usual pricing rules."""
+class NewBookingItem:
+    """One service on a new booking, copied in as it is now."""
 
-    customer_id: uuid.UUID
-    artist_id: uuid.UUID
     service_id: uuid.UUID | None
     service_name: str
     duration_minutes: int
+    unit_price_paise: int
+    quantity: int = 1
+    quantity_unit: str | None = None
+    addons: tuple[BookingAddon, ...] = ()
+    answers: tuple[dict[str, Any], ...] = ()
+
+    @property
+    def line_paise(self) -> int:
+        return self.unit_price_paise * self.quantity + sum(a.line_paise for a in self.addons)
+
+
+@dataclass(frozen=True)
+class NewBooking:
+    """What a new booking is made of: its items back to back from `start_at`; money is worked out from the
+    items' lines by the usual pricing rules."""
+
+    customer_id: uuid.UUID
+    artist_id: uuid.UUID
     start_at: datetime
     address: str
     note: str | None
-    price_paise: int  # the service (times guests when per person) plus any add-on lines
-    addons: tuple[BookingAddon, ...] = ()
-    quantity: int = 1
-    quantity_unit: str | None = None
-    answers: tuple[dict[str, Any], ...] = ()
+    items: tuple[NewBookingItem, ...]
+
+    @property
+    def duration_minutes(self) -> int:
+        return sum(i.duration_minutes for i in self.items)
+
+    @property
+    def end_at(self) -> datetime:
+        return self.start_at + timedelta(minutes=self.duration_minutes)
+
+
+SERVICE_NAME_LENGTH = 120  # Booking.service_name
+
+
+def summary_name(items: tuple[NewBookingItem, ...]) -> str:
+    """The first item's name, plus " + N more" for the rest, within the column."""
+    first = items[0].service_name
+    if len(items) == 1:
+        return first[:SERVICE_NAME_LENGTH]
+    more = f" + {len(items) - 1} more"
+    return first[: SERVICE_NAME_LENGTH - len(more)] + more
 
 
 def addon_lines(service: ArtistServiceItem, picks: list[BookingAddonIn]) -> tuple[BookingAddon, ...]:
@@ -160,24 +192,44 @@ def check_quantity(service: ArtistServiceItem, quantity: int) -> None:
 
 
 def new_booking(settings: BookingSettings, now: datetime, data: NewBooking) -> Booking:
-    """An unsaved `requested` booking with its money copied in at request time."""
-    p = rules.price(data.price_paise)
+    """An unsaved `requested` booking with its items and money copied in at request time."""
+    p = rules.price(sum(i.line_paise for i in data.items))
     provider = settings.payment_provider
     direct = provider == "direct"
+    first = data.items[0]
+    items = [
+        BookingItem(
+            service_id=i.service_id,
+            service_name=i.service_name[:SERVICE_NAME_LENGTH],
+            duration_minutes=i.duration_minutes,
+            unit_price_paise=i.unit_price_paise,
+            quantity=i.quantity,
+            quantity_unit=i.quantity_unit,
+            line_paise=i.line_paise,
+            answers=list(i.answers),
+            sort_order=position,
+            addons=list(i.addons),
+        )
+        for position, i in enumerate(data.items)
+    ]
+    addons = [a for item in items for a in item.addons]
+    for position, addon in enumerate(addons):  # one order across the booking: item by item
+        addon.sort_order = position
     return Booking(
         code=new_code(),
         customer_id=data.customer_id,
         artist_id=data.artist_id,
-        service_id=data.service_id,
-        service_name=data.service_name,
+        service_id=first.service_id,
+        service_name=summary_name(data.items),
         duration_minutes=data.duration_minutes,
         start_at=data.start_at,
-        end_at=data.start_at + timedelta(minutes=data.duration_minutes),
+        end_at=data.end_at,
         address=data.address,
         note=data.note,
-        quantity=data.quantity,
-        quantity_unit=data.quantity_unit,
-        answers=list(data.answers),
+        quantity=first.quantity,
+        quantity_unit=first.quantity_unit,
+        answers=list(first.answers),
+        items=items,
         status=BookingStatus.requested,
         subtotal_paise=p.subtotal_paise,
         # Phase 1 ("direct"): no in-app payments, so no platform fee and no deposit; the customer pays the
@@ -186,7 +238,7 @@ def new_booking(settings: BookingSettings, now: datetime, data: NewBooking) -> B
         total_paise=p.subtotal_paise if direct else p.total_paise,
         deposit_paise=0 if direct else p.deposit_paise,
         commission_paise=p.commission_paise,
-        addons=list(data.addons),
+        addons=addons,
         # "direct": the customer pays the artist's UPI, so the platform never marks money as received.
         # "mock" (never in production) counts the deposit as paid.
         deposit_paid_at=now if provider == "mock" else None,
@@ -236,18 +288,16 @@ async def create_from_quote(
     """A booking the artist already agreed to (an accepted quote): confirmed at once, with no service behind it,
     for a start inside their hours that is free. Same slot rules, overlap guard, pricing and commission as a
     request. The caller holds the artist lock (`lock_bookable_artist`, taken before anything else it locks) and
-    tells the artist."""
-    data = NewBooking(
-        customer_id=customer_id,
-        artist_id=artist_id,
+    tells the artist. One item: the quote, at its price and duration."""
+    quoted = NewBookingItem(
         service_id=service_id,
         service_name=service_name or CUSTOM_QUOTE,
         duration_minutes=duration_minutes,
-        start_at=start_at,
-        address=address,
-        note=note,
-        price_paise=price_paise,
+        unit_price_paise=price_paise,
         answers=answers,
+    )
+    data = NewBooking(
+        customer_id=customer_id, artist_id=artist_id, start_at=start_at, address=address, note=note, items=(quoted,)
     )
     repo = BookingRepository(session)
     try:
@@ -255,9 +305,8 @@ async def create_from_quote(
         rules.check_bookable_start(data.start_at, now, hours, data.duration_minutes)
     except ValidationError as exc:
         raise ValidationError("Pick one of the offered times") from exc
-    end = data.start_at + timedelta(minutes=data.duration_minutes)
     await repo.expire_overdue(now, Booking.artist_id == data.artist_id)
-    await check_free(repo, data.artist_id, data.start_at, end, now, TAKEN)
+    await check_free(repo, data.artist_id, data.start_at, data.end_at, now, TAKEN)
     booking = new_booking(settings, now, data)
     booking.status = BookingStatus.confirmed
     booking.responded_at = now
@@ -340,7 +389,34 @@ class BookingService:
             raise ValidationError("You can't book your own services")
         if await requirement_service.is_on_hold(self.session, artist.id):
             raise ConflictError(requirement_constants.NOT_TAKING_REQUESTS)
-        service = await self.bookings.approved_service(data.service_id, artist.id)
+        items = tuple([await self._item(artist.id, item) for item in data.booked_items])
+        new = NewBooking(
+            customer_id=customer.id,
+            artist_id=artist.id,
+            start_at=data.start_at,
+            address=data.address,
+            note=data.note,
+            items=items,
+        )
+
+        day = rules.start_day(new.start_at)
+        rules.check_bookable_day(day, now)
+        hours = await artist_schedule.open_hours(self.session, artist.id, day)
+        rules.check_bookable_start(new.start_at, now, hours, new.duration_minutes)
+        # Settle this artist's unanswered requests first: an expired one must not hold its slot (nor trip the
+        # database's no-overlap constraint, which only knows the stored status).
+        await self.bookings.expire_overdue(now, Booking.artist_id == artist.id)
+        await self._check_open_requests(customer, now)
+        await check_free(self.bookings, artist.id, new.start_at, new.end_at, now, TAKEN_SLOT)
+        booking = new_booking(self.settings, now, new)
+        await insert(self.session, booking, TAKEN_SLOT)
+        await notices.requested(self.session, booking, artist.user_id)
+        return await self.save(booking.id, view="customer")
+
+    async def _item(self, artist_id: uuid.UUID, data: BookingItemIn) -> NewBookingItem:
+        """One asked-for service, checked as a single-service booking always was: the artist's, approved, booked
+        (not quoted), its add-ons, quantity and booking-field answers."""
+        service = await self.bookings.approved_service(data.service_id, artist_id)
         if service is None:
             raise NotFoundError("Service not found")
         addons = addon_lines(service, data.addons)
@@ -352,39 +428,16 @@ class BookingService:
         answers = catalog_fields.answer_snapshot(
             booking_fields, catalog_fields.validate_values(booking_fields, data.answers)
         )
-
-        day = rules.start_day(data.start_at)
-        rules.check_bookable_day(day, now)
-        hours = await artist_schedule.open_hours(self.session, artist.id, day)
-        rules.check_bookable_start(data.start_at, now, hours, service.duration_minutes)
-        # Settle this artist's unanswered requests first: an expired one must not hold its slot (nor trip the
-        # database's no-overlap constraint, which only knows the stored status).
-        await self.bookings.expire_overdue(now, Booking.artist_id == artist.id)
-        await self._check_open_requests(customer, now)
-        end = data.start_at + timedelta(minutes=service.duration_minutes)
-        await check_free(self.bookings, artist.id, data.start_at, end, now, TAKEN_SLOT)
-        booking = new_booking(
-            self.settings,
-            now,
-            NewBooking(
-                customer_id=customer.id,
-                artist_id=artist.id,
-                service_id=service.id,
-                service_name=service.display_name,
-                duration_minutes=service.duration_minutes,
-                start_at=data.start_at,
-                address=data.address,
-                note=data.note,
-                price_paise=service.price_paise * data.quantity + sum(line.line_paise for line in addons),
-                addons=addons,
-                quantity=data.quantity,
-                quantity_unit=service.quantity_unit,
-                answers=tuple(answers),
-            ),
+        return NewBookingItem(
+            service_id=service.id,
+            service_name=service.display_name,
+            duration_minutes=service.duration_minutes,
+            unit_price_paise=service.price_paise,
+            quantity=data.quantity,
+            quantity_unit=service.quantity_unit,
+            addons=addons,
+            answers=tuple(answers),
         )
-        await insert(self.session, booking, TAKEN_SLOT)
-        await notices.requested(self.session, booking, artist.user_id)
-        return await self.save(booking.id, view="customer")
 
     async def _check_open_requests(self, customer: User, now: datetime) -> None:
         # Lock the customer row too: their concurrent requests (to different artists) queue here,

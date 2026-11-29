@@ -15,7 +15,7 @@ from app.booking import rules as booking_rules
 from app.booking.config import get_booking_settings
 from app.catalog import fields as catalog_fields
 from app.chat.constants import REPLY_TIME_MIN_REPLIES
-from app.core.exceptions import NotFoundError
+from app.core.exceptions import NotFoundError, ValidationError
 from app.directory.constants import (
     AVAILABLE_ON_SCAN_LIMIT,
     CARD_PHOTOS,
@@ -292,10 +292,12 @@ class DirectoryService:
             return None
         return round(median)
 
-    async def availability(self, profile: ArtistProfile, day: date, service_id: uuid.UUID) -> dict:
-        service = next((s for s in _bookable(profile.services) if s.id == service_id), None)
-        if service is None:
+    async def availability(self, profile: ArtistProfile, day: date, service_ids: list[uuid.UUID]) -> dict:
+        """Slots long enough for all these services back to back, as one booking of them would take."""
+        if len(set(service_ids)) != len(service_ids):
+            raise ValidationError("Pick each service once")
+        bookable = {s.id: s for s in _bookable(profile.services)}
+        if any(i not in bookable for i in service_ids):
             raise NotFoundError("Service not found")
-        return await booking_availability.day_slots(
-            self.session, profile.id, day, service.duration_minutes, self.clock.now()
-        )
+        duration = sum(bookable[i].duration_minutes for i in service_ids)
+        return await booking_availability.day_slots(self.session, profile.id, day, duration, self.clock.now())
