@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -31,8 +31,9 @@ export default function DateTimeScreen() {
   const quantity = service?.pricing_unit === 'per_unit' ? parseQuantity(qty, service.min_quantity) : 1;
   const price = service ? service.price_paise * quantity + addonsTotal(lines) : 0;
   const extras = addonCountLabel(lines.length);
+  const serviceIds = useMemo(() => [serviceId], [serviceId]);
   // A slot that turned out to be taken (refetch after a conflict) is no longer a choice.
-  const chosen = useStillAvailable(artistId, serviceId, startAt);
+  const chosen = useStillAvailable(artistId, serviceIds, startAt);
 
   const pickSlot = (s: string | null) => { setStartAt(s); if (s) setNotice(null); };
   const backToArtist = () => router.dismissTo({ pathname: '/customer/artist/[id]', params: { id: artistId } });
@@ -55,7 +56,7 @@ export default function DateTimeScreen() {
         {artist.isPending ? <LoadingView label="Loading the artist" /> : null}
         {artist.isError ? <ErrorView error={artist.error} onRetry={() => { void artist.refetch(); }} /> : null}
         {artist.data && !service ? <ServiceUnavailable artistName={artist.data.business_name} onBack={backToArtist} /> : null}
-        {service ? <SlotPicker artistId={artistId} serviceId={serviceId} value={startAt} onChange={pickSlot} /> : null}
+        {service ? <SlotPicker artistId={artistId} serviceIds={serviceIds} value={startAt} onChange={pickSlot} /> : null}
       </ScrollView>
 
       {service ? (

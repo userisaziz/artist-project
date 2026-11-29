@@ -6,7 +6,8 @@ import { transport } from '../../core/api/client';
 import type { TransportRequest } from '../../core/api/transport';
 import { ArtistBookingDetail } from '../../components/bookings/ArtistBookingDetail';
 import RescheduleBooking from '../../../app/customer/reschedule/[id]';
-import { bookingFixture } from '../../mocks/bookings/bookings';
+import { bookingFixture, multiItemBookingFixture } from '../../mocks/bookings/bookings';
+import { parseQuery } from '../../core/api/query-string';
 
 const mockBack = jest.fn();
 jest.mock('../../context/auth/auth-provider', () => ({
@@ -100,4 +101,27 @@ it('a taken time shows why and stays on the screen', async () => {
   await fireEvent.press(screen.getByRole('button', { name: 'Ask to move' }));
   expect(await screen.findByText('That time was just taken. Pick another.')).toBeTruthy();
   expect(mockBack).not.toHaveBeenCalled();
+});
+
+it('a multi-service booking looks for a time that fits all its services', async () => {
+  const day = (iso: string) => new URLSearchParams(iso.split('?')[1]).get('date') ?? '';
+  serve({
+    'GET /bookings/b-1': multiItemBookingFixture(),
+    'GET /artists/a1/availability': (req: TransportRequest) => ({ status: 200, json: { date: day(req.path), slots: [{ start_at: `${day(req.path)}T12:00:00+05:30`, available: true }] } }),
+  });
+  await wrap(<RescheduleBooking />);
+
+  expect(await screen.findByRole('button', { name: '12:00 PM, available' })).toBeTruthy();
+  const asked = send.mock.calls.map(([r]) => parseQuery(r.path)).filter((q) => q.path === '/artists/a1/availability');
+  expect(asked.length).toBeGreaterThan(0);
+  expect(asked.every((q) => q.all.service_id?.join(',') === 's1,s2')).toBe(true);
+});
+
+it('a booking with a service that is no longer offered can’t be moved', async () => {
+  const [first, second] = multiItemBookingFixture().items ?? [];
+  serve({ 'GET /bookings/b-1': multiItemBookingFixture({ items: [first, { ...second, service_id: null }] }) });
+  await wrap(<RescheduleBooking />);
+
+  expect(await screen.findByText(/no longer offered/)).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Ask to move' })).toBeNull();
 });

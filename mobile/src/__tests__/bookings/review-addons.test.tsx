@@ -84,7 +84,7 @@ it('lists the package and each add-on like a cart, and a removed add-on leaves t
 
   await fireEvent.changeText(screen.getByPlaceholderText('House, street and area'), '12 MG Road, Bangalore');
   await fireEvent.press(screen.getByRole('button', { name: 'Request booking' }));
-  expect(bodies[0]).toMatchObject({ addons: [{ addon_id: 'ad1', guests: 4 }] });
+  expect(bodies[0]).toMatchObject({ items: [{ service_id: 's1', quantity: 1, addons: [{ addon_id: 'ad1', guests: 4 }] }] });
 });
 
 it('adds an add-on from the review step', async () => {
@@ -118,7 +118,7 @@ it('asks the service’s booking questions and sends the answers with the quanti
 
   await fireEvent.changeText(screen.getByLabelText("Bride's name"), 'Sara');
   await fireEvent.press(screen.getByRole('button', { name: 'Request booking' }));
-  await waitFor(() => expect(bodies[0]).toMatchObject({ quantity: 4, answers: { bride_name: 'Sara' } }));
+  await waitFor(() => expect(bodies[0]).toMatchObject({ items: [{ service_id: 's1', quantity: 4, answers: { bride_name: 'Sara' } }] }));
 });
 
 it('suggests the artist’s other services, opening one on tap', async () => {

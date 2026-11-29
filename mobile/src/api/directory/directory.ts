@@ -26,6 +26,7 @@ export function listArtists(filter: DirectoryFilter = {}) {
 export function getArtist(id: string) {
   return request<ArtistPublic>(`/artists/${encodeURIComponent(id)}`, undefined, { method: 'GET' });
 }
-export function getAvailability(artistId: string, date: string, serviceId: string) {
-  return request<Availability>(withQuery(`/artists/${encodeURIComponent(artistId)}/availability`, { date, service_id: serviceId }), undefined, { method: 'GET' });
+/** One date's slots for the services booked together: each slot is as long as their durations added up. */
+export function getAvailability(artistId: string, date: string, serviceIds: readonly string[]) {
+  return request<Availability>(withQuery(`/artists/${encodeURIComponent(artistId)}/availability`, { date, service_id: serviceIds }), undefined, { method: 'GET' });
 }

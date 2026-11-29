@@ -13,10 +13,11 @@ let client: QueryClient;
 const wrap = (ui: ReactElement) => render(<QueryClientProvider client={client}><ThemeProvider>{ui}</ThemeProvider></QueryClientProvider>);
 const picked: (string | null)[] = [];
 let nextFree: string | null = null;
+const SERVICES = ['s1'];
 
 function Harness() {
   const [value, setValue] = useState<string | null>(null);
-  return <SlotPicker artistId="a1" serviceId="s1" value={value} onChange={(v) => { picked.push(v); setValue(v); }} />;
+  return <SlotPicker artistId="a1" serviceIds={SERVICES} value={value} onChange={(v) => { picked.push(v); setValue(v); }} />;
 }
 
 beforeEach(() => {

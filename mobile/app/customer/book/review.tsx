@@ -104,7 +104,7 @@ export default function ReviewAndPay() {
     setPaying(true);
     setError(null);
     try {
-      const booking = await write(() => createBooking({ artist_id: artistId, service_id: serviceId, start_at: startAt, address: address.trim(), note: note.trim() || null, addons: picks, quantity, answers: asked.answers }));
+      const booking = await write(() => createBooking({ artist_id: artistId, start_at: startAt, address: address.trim(), note: note.trim() || null, items: [{ service_id: serviceId, quantity, addons: picks, answers: asked.answers }] }));
       book.afterUse(address, pickedId, remember);
       router.replace({ pathname: '/customer/book/done', params: { id: booking.id } });
     } catch (e) {

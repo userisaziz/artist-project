@@ -1,5 +1,5 @@
 import type { BookingReview } from '../reviews/reviews';
-import type { FieldAnswer, FieldValue, QuantityUnit } from '../catalog/catalog';
+import type { FieldAnswer, FieldDef, FieldValue, Fulfilment, PricingUnit, QuantityUnit, ServiceAddon } from '../catalog/catalog';
 
 export type BookingStatus = 'requested' | 'confirmed' | 'declined' | 'expired' | 'cancelled' | 'completed';
 
@@ -11,17 +11,39 @@ export interface BookingAddonPick {
   guests: number;
 }
 
+/** One service in the booking "cart": units (per-unit, from its minimum; 1 for a package) and its add-ons. */
+export interface CartItem {
+  service_id: string;
+  quantity: number;
+  addons: BookingAddonPick[];
+}
+
+/** One item of POST /bookings: a cart item plus the answers to that service's booking fields, by key. */
+export interface BookingItemInput extends CartItem {
+  answers?: Record<string, FieldValue>;
+}
+
+/** POST /bookings: one artist, one start, 1..MAX_BOOKING_ITEMS distinct appointment services. */
 export interface BookingInput {
   artist_id: string;
-  service_id: string;
   start_at: string;
   address: string;
   note?: string | null;
-  addons?: BookingAddonPick[];
-  /** Units, for a per-unit service, from its minimum. */
-  quantity?: number;
-  /** Answers to the service's booking fields, by key. */
-  answers?: Record<string, FieldValue>;
+  items: BookingItemInput[];
+}
+
+/** What the cart needs of one of the artist's services (the storefront's service carries all of it). */
+export interface BookableService {
+  id: string;
+  name: string;
+  price_paise: number;
+  duration_minutes: number;
+  pricing_unit: PricingUnit;
+  quantity_unit: QuantityUnit | null;
+  min_quantity: number;
+  fulfilment: Fulfilment;
+  addons: ServiceAddon[];
+  booking_fields: FieldDef[];
 }
 
 /** An add-on copied onto the booking when it was requested; its line is already inside subtotal_paise. */
@@ -30,6 +52,21 @@ export interface BookingAddon {
   unit_price_paise: number;
   per_person: boolean;
   guests: number;
+  line_paise: number;
+}
+
+/** One service of a booking, copied onto it when requested: line_paise = unit price × quantity + its add-ons. */
+export interface BookingItem {
+  id: string;
+  /** null once the artist's service no longer exists. */
+  service_id: string | null;
+  service_name: string;
+  duration_minutes: number;
+  unit_price_paise: number;
+  quantity: number;
+  quantity_unit: QuantityUnit | null;
+  addons: BookingAddon[];
+  answers: FieldAnswer[];
   line_paise: number;
 }
 
@@ -42,11 +79,15 @@ export interface Booking {
   end_at: string;
   address: string;
   note: string | null;
+  /** The first item's name, plus " + N more" when it holds several services. */
   service_name: string;
-  /** The artist's service it was booked for; null once that service no longer exists. */
+  /** The first item's service; null once that service no longer exists. */
   service_id: string | null;
+  /** All the items' durations added up. */
   duration_minutes: number;
-  /** Units for a per-unit service (people, pieces, boxes…), else 1. */
+  /** Every service booked, at least one. Optional only for data cached before items existed. */
+  items?: BookingItem[];
+  /** The first item's units for a per-unit service (people, pieces, boxes…), else 1. */
   quantity: number;
   /** What `quantity` counts, as booked. */
   quantity_unit: QuantityUnit | null;

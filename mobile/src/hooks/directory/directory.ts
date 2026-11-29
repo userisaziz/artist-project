@@ -17,7 +17,7 @@ export const directoryKeys = {
   topRated: (place: CustomerPlace | null) => ['directory', 'top-rated', ...placeKey(place)] as const,
   search: (filter: ExploreSearch) => ['directory', 'search', filter] as const,
   artist: (id: string) => ['directory', 'artist', id] as const,
-  availability: (artistId: string, date: string, serviceId: string) => ['directory', 'availability', artistId, date, serviceId] as const,
+  availability: (artistId: string, date: string, serviceIds: readonly string[]) => ['directory', 'availability', artistId, date, [...serviceIds]] as const,
 };
 
 /** GET /artists, page by page (Home's carousels). With a point (the phone's position or a searched area) the server
@@ -102,17 +102,31 @@ export function usePrefetchArtist() {
   );
 }
 
-export function useAvailability(artistId: string, date: string, serviceId: string) {
+/** One date's slots for the services booked together (several services make each slot longer). */
+export function useAvailability(artistId: string, date: string, serviceIds: readonly string[]) {
   return useQuery({
-    queryKey: directoryKeys.availability(artistId, date, serviceId),
-    queryFn: () => directoryApi.getAvailability(artistId, date, serviceId),
-    enabled: !!artistId && !!serviceId && !!date,
+    queryKey: directoryKeys.availability(artistId, date, serviceIds),
+    queryFn: () => directoryApi.getAvailability(artistId, date, serviceIds),
+    enabled: !!artistId && serviceIds.length > 0 && !!date,
     staleTime: 0, // slots go fast: always refetch when the date is shown again
   });
 }
 
+const offers = (slots: { start_at: string; available: boolean }[] | undefined, startAt: string) =>
+  !!slots?.some((s) => s.start_at === startAt && s.available);
+
 /** The picked start only while that day's slots still offer it (a refetch after a conflict can take it away). */
-export function useStillAvailable(artistId: string, serviceId: string, startAt: string | null): string | null {
-  const slots = useAvailability(artistId, startAt ? istDateKey(startAt) : '', serviceId);
-  return startAt && slots.data?.slots.some((s) => s.start_at === startAt && s.available) ? startAt : null;
+export function useStillAvailable(artistId: string, serviceIds: readonly string[], startAt: string | null): string | null {
+  const slots = useAvailability(artistId, startAt ? istDateKey(startAt) : '', serviceIds);
+  return startAt && offers(slots.data?.slots, startAt) ? startAt : null;
+}
+
+export type SlotFit = 'checking' | 'fits' | 'taken' | 'error';
+
+/** Whether a start already chosen still fits these services (adding one makes the booking longer, so a start that
+ *  fitted may now run into another booking or past the artist's hours), re-checked whenever they change. */
+export function useSlotFit(artistId: string, serviceIds: readonly string[], startAt: string) {
+  const slots = useAvailability(artistId, startAt ? istDateKey(startAt) : '', serviceIds);
+  const fit: SlotFit = slots.isError ? 'error' : !slots.data ? 'checking' : offers(slots.data.slots, startAt) ? 'fits' : 'taken';
+  return { fit, retry: () => { void slots.refetch(); } };
 }
