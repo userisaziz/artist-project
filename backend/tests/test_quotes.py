@@ -495,3 +495,28 @@ async def test_deleting_an_artist_account_cancels_their_open_enquiries(client, e
 @pytest.mark.parametrize("path", [ENQUIRIES, MINE])
 async def test_enquiries_need_a_signed_in_user(client, path):
     assert (await client.get(path)).status_code == 401
+
+
+async def test_artist_opens_a_chat_about_an_enquiry_and_the_customer_reads_it(client, engine):
+    admin, artist, customer = await setup(client, engine)
+    other = await approved_artist(client, engine, "+919845091002", admin, name="Henna by Noor")
+    enquiry = (await enquire(client, customer, artist)).json()
+    url = f"{MINE}/{enquiry['id']}/conversation"
+
+    opened = await client.post(url, headers=artist["headers"])
+    again = await client.post(url, headers=artist["headers"])
+    stranger = await client.post(url, headers=other["headers"])
+    conversation_id = opened.json()["id"]
+    sent = await client.post(
+        f"/api/v1/artists/me/conversations/{conversation_id}/messages",
+        headers=artist["headers"],
+        json={"text": "Happy to take this on. Shall we talk through sizes?"},
+    )
+    read = await client.get(f"/api/v1/conversations/{conversation_id}/messages", headers=customer)
+
+    assert opened.status_code == 200, opened.text
+    assert opened.json()["enquiry_id"] == enquiry["id"]
+    assert again.json()["id"] == conversation_id
+    assert stranger.status_code == 404
+    assert sent.status_code == 201, sent.text
+    assert [m["text"] for m in read.json()["items"]] == ["Happy to take this on. Shall we talk through sizes?"]

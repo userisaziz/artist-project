@@ -1,3 +1,5 @@
+import uuid
+
 from fastapi import APIRouter, Depends, Query
 
 from app.chat.dependencies import (
@@ -10,13 +12,19 @@ from app.chat.dependencies import (
 from app.chat.models import Conversation
 from app.chat.schemas import ConversationOut, ConversationPage, MessageIn, MessageOut, MessagePage, OpenFromBookingIn
 from app.chat.service import ChatService, Participant
-from app.core.auth import get_current_user
+from app.core.auth import current_artist, get_current_user
+from app.quote.dependencies import get_quote_service
+from app.quote.service import QuoteService
 from app.shared.responses import errors
 from app.user.models import User
 
 # An approved artist's chats with customers. Draft, pending or rejected profiles get 409.
 router = APIRouter(
     prefix="/artists/me/conversations", tags=["artist chat"], responses=errors(401, 403, 404, 409, 422, 429)
+)
+# The same enquiries as app.quote.artist_router; this one opens the chat about one of them.
+enquiry_router = APIRouter(
+    prefix="/artists/me/enquiries", tags=["artist chat"], responses=errors(401, 403, 404, 409, 422, 429)
 )
 
 
@@ -33,6 +41,26 @@ async def open_conversation(
     chats: ChatService = Depends(get_chat_service),
 ) -> dict:
     return await chats.open_from_booking(participant, body.booking_id)
+
+
+@enquiry_router.post(
+    "/{enquiry_id}/conversation",
+    response_model=ConversationOut,
+    status_code=200,
+    summary="Open (or reopen) a chat about one of my enquiries",
+    description="Returns the chat with the enquiry's customer, creating it if needed; the chat's enquiry_id is this "
+    "enquiry. Another artist's enquiry is 404.",
+    dependencies=[Depends(limit_opens)],
+)
+async def open_enquiry_conversation(
+    enquiry_id: uuid.UUID,
+    user: User = Depends(current_artist),
+    participant: Participant = Depends(artist_participant),
+    quotes: QuoteService = Depends(get_quote_service),
+    chats: ChatService = Depends(get_chat_service),
+) -> dict:
+    enquiry = await quotes.artist_enquiry(user, enquiry_id)
+    return await chats.open_for_enquiry(participant, enquiry.customer_id, enquiry.id)
 
 
 @router.get("", response_model=ConversationPage, status_code=200, summary="My client chats, latest message first")

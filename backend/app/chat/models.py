@@ -35,6 +35,10 @@ class Conversation(Base, TimestampMixin):
     last_message_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     customer_read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     artist_read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # The enquiry the artist opened this chat about (the subject); NULL for chats started from a profile or booking.
+    quote_enquiry_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("quote_enquiry.id", ondelete="SET NULL"), index=True
+    )
 
     __table_args__ = (
         sa.UniqueConstraint("customer_id", "artist_id", name="uq_chat_conversation_pair"),

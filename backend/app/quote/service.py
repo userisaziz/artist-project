@@ -313,6 +313,10 @@ class QuoteService:
     async def artist_get(self, user: User, enquiry_id: uuid.UUID) -> dict[str, Any]:
         return await self.get(enquiry_id, await self._theirs(user))
 
+    async def artist_enquiry(self, user: User, enquiry_id: uuid.UUID) -> QuoteEnquiry:
+        """The artist's own enquiry as a row (for other features that build on it); someone else's is 404."""
+        return await self.locked(enquiry_id, await self._theirs(user))
+
     async def summary(self, user: User) -> dict[str, int]:
         theirs = await self._theirs(user)
         await self.expire_lapsed(theirs)

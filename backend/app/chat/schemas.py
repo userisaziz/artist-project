@@ -74,6 +74,7 @@ class ConversationOut(APIModel):
     last_message: LastMessage | None
     unread_count: int
     booking: ConversationBooking | None
+    enquiry_id: uuid.UUID | None  # the enquiry this chat is about, when the artist opened it from one
 
 
 class ConversationPage(APIModel):

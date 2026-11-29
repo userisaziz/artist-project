@@ -100,6 +100,7 @@ def conversation_out(row: ConversationRow, side: ChatSide, storage: ImageStorage
         "last_message": last,
         "unread_count": row.unread_count,
         "booking": booking,
+        "enquiry_id": c.quote_enquiry_id,
     }
 
 
@@ -114,11 +115,18 @@ class ChatService:
         row = await self.chats.row(participant.side, self.clock.now(), conversation_id)
         return conversation_out(row, participant.side, self.storage)
 
-    async def _open(self, participant: Participant, customer_id: uuid.UUID, artist_id: uuid.UUID) -> dict[str, Any]:
-        """Get or create the pair's conversation. Two opens at once: the unique pair decides, the loser re-reads."""
+    async def _open(
+        self,
+        participant: Participant,
+        customer_id: uuid.UUID,
+        artist_id: uuid.UUID,
+        enquiry_id: uuid.UUID | None = None,
+    ) -> dict[str, Any]:
+        """Get or create the pair's conversation. Two opens at once: the unique pair decides, the loser re-reads.
+        An enquiry becomes the conversation's subject when the artist opens the chat from it."""
         conversation = await self.chats.pair(customer_id, artist_id)
         if conversation is None:
-            self.chats.add(Conversation(customer_id=customer_id, artist_id=artist_id))
+            self.chats.add(Conversation(customer_id=customer_id, artist_id=artist_id, quote_enquiry_id=enquiry_id))
             try:
                 await self.session.commit()
             except IntegrityError:
@@ -126,7 +134,16 @@ class ChatService:
             conversation = await self.chats.pair(customer_id, artist_id)
             if conversation is None:  # lost the race and the winner rolled back: let the client retry
                 raise ConflictError("Couldn't open the conversation. Please try again.")
+        elif enquiry_id is not None and conversation.quote_enquiry_id != enquiry_id:
+            conversation.quote_enquiry_id = enquiry_id
+            await self.session.commit()
         return await self._out(participant, conversation.id)
+
+    async def open_for_enquiry(
+        self, participant: Participant, customer_id: uuid.UUID, enquiry_id: uuid.UUID
+    ) -> dict[str, Any]:
+        """The artist's chat with an enquiry's customer, its subject set to that enquiry."""
+        return await self._open(participant, customer_id, participant.id, enquiry_id)
 
     async def conversation(self, participant: Participant, conversation_id: uuid.UUID) -> Conversation:
         """One of the participant's conversations; anyone else's reads as 404."""
