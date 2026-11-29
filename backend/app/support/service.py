@@ -10,6 +10,7 @@ from typing import Any
 from sqlalchemy import ColumnElement
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.audit import audit
 from app.core.exceptions import ConflictError, NotFoundError, ValidationError
 from app.notification import service as notification_service
 from app.shared.clock import Clock
@@ -262,14 +263,29 @@ class SupportService:
         await self.session.flush()
         return await self._detail(ticket_id)
 
-    async def update(self, ticket_id: uuid.UUID, patch: TicketPatch) -> dict[str, Any]:
+    async def update(self, admin: User, ticket_id: uuid.UUID, patch: TicketPatch) -> dict[str, Any]:
         ticket = await self._locked(ticket_id)
         if patch.priority:
             ticket.priority = patch.priority
         if patch.status:
             self._set_status(ticket, patch.status)
+        if "assignee_id" in patch.model_fields_set:
+            await self._set_assignee(admin, ticket, patch.assignee_id)
         await self.session.flush()
         return await self._detail(ticket_id)
+
+    async def _set_assignee(self, admin: User, ticket: Ticket, assignee_id: uuid.UUID | None) -> None:
+        if assignee_id is not None and not await self.tickets.is_active_admin(assignee_id):
+            raise ValidationError("Tickets can only be assigned to an admin")
+        previous = ticket.assignee_id
+        ticket.assignee_id = assignee_id
+        audit(
+            "support.ticket.assignee_changed",
+            ticket_id=str(ticket.id),
+            admin_id=str(admin.id),
+            previous_assignee_id=str(previous) if previous else None,
+            assignee_id=str(assignee_id) if assignee_id else None,
+        )
 
     async def close(self, ticket_id: uuid.UUID) -> dict[str, Any]:
         ticket = await self._locked(ticket_id)

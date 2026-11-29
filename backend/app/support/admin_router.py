@@ -66,11 +66,19 @@ async def assign_to_me(
     return await support.assign_to(admin, ticket_id)
 
 
-@router.patch("/tickets/{ticket_id}", response_model=TicketOut, status_code=200, summary="Set priority or status")
+@router.patch(
+    "/tickets/{ticket_id}",
+    response_model=TicketOut,
+    status_code=200,
+    summary="Set priority, status or assignee (null unassigns)",
+)
 async def update_ticket(
-    ticket_id: uuid.UUID, body: TicketPatch, support: SupportService = Depends(get_support_service)
+    ticket_id: uuid.UUID,
+    body: TicketPatch,
+    admin: User = Depends(audited_admin),
+    support: SupportService = Depends(get_support_service),
 ) -> dict:
-    return await support.update(ticket_id, body)
+    return await support.update(admin, ticket_id, body)
 
 
 @router.post("/tickets/{ticket_id}/close", response_model=TicketOut, status_code=200, summary="Close the ticket")

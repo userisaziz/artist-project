@@ -12,10 +12,11 @@ from sqlalchemy.orm import aliased
 
 from app.artist.models import ArtistProfile
 from app.booking.models import Booking
+from app.shared.enums import UserRole
 from app.shared.pagination import keyset
 from app.support.constants import TicketPriority, TicketStatus
 from app.support.models import Ticket, TicketMessage
-from app.user.models import User
+from app.user.models import User, UserRoleGrant
 
 RequesterUser = aliased(User, name="requester")
 AssigneeUser = aliased(User, name="assignee")
@@ -106,6 +107,14 @@ class SupportRepository:
             select(Booking.id).where(
                 Booking.id == booking_id, or_(Booking.customer_id == user_id, Booking.artist_id.in_(artist_ids))
             )
+        )
+        return found is not None
+
+    async def is_active_admin(self, user_id: uuid.UUID) -> bool:
+        found = await self.session.scalar(
+            select(UserRoleGrant.user_id)
+            .join(User, User.id == UserRoleGrant.user_id)
+            .where(UserRoleGrant.user_id == user_id, UserRoleGrant.role == UserRole.admin, User.is_active.is_(True))
         )
         return found is not None
 

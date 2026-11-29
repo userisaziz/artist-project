@@ -149,6 +149,40 @@ async def test_admin_sets_priority_and_opens_a_ticket_for_a_phone_request(client
     assert unknown.status_code == 404
 
 
+async def test_admin_assigns_reassigns_and_unassigns_a_ticket(client, engine, caplog):
+    admin, _, customer = await setup(client, engine)
+    other_admin = await sign_in(client, "+919845000002", role="admin", engine=engine)
+    my_id = (await client.get("/api/v1/users/me", headers=admin)).json()["id"]
+    other_id = (await client.get("/api/v1/users/me", headers=other_admin)).json()["id"]
+    t = (await report(client, customer)).json()
+    url = f"{QUEUE}/{t['id']}"
+
+    assigned = await client.patch(url, headers=admin, json={"assignee_id": my_id})
+    kept = await client.patch(url, headers=admin, json={"priority": "urgent"})
+    reassigned = await client.patch(url, headers=admin, json={"assignee_id": other_id})
+    unassigned = await client.patch(url, headers=admin, json={"assignee_id": None})
+
+    assert assigned.json()["assignee"]["id"] == my_id
+    assert kept.json()["assignee"]["id"] == my_id  # omitting assignee_id leaves it alone
+    assert reassigned.json()["assignee"]["id"] == other_id
+    assert unassigned.json()["assignee"] is None
+    assert (await client.get(f"{QUEUE}/{t['id']}", headers=admin)).json()["assignee"] is None
+    assert [r.message for r in caplog.records if r.name == "art_circle.audit"].count(
+        "support.ticket.assignee_changed"
+    ) == 3
+
+
+async def test_only_admins_can_be_ticket_assignees(client, engine):
+    admin, _, customer = await setup(client, engine)
+    customer_id = (await client.get("/api/v1/users/me", headers=customer)).json()["id"]
+    t = (await report(client, customer)).json()
+
+    response = await client.patch(f"{QUEUE}/{t['id']}", headers=admin, json={"assignee_id": customer_id})
+
+    assert response.status_code == 422
+    assert (await client.get(f"{QUEUE}/{t['id']}", headers=admin)).json()["assignee"] is None
+
+
 async def test_people_see_only_their_own_tickets(client, engine):
     _, _, customer = await setup(client, engine)
     stranger = await sign_in(client, "+919845080002", role="customer")

@@ -49,6 +49,8 @@ class ReplyIn(APIModel):
 class TicketPatch(APIModel):
     priority: TicketPriority | None = None
     status: TicketStatus | None = None
+    # Omit to leave the assignee alone; an explicit null unassigns the ticket.
+    assignee_id: uuid.UUID | None = None
 
 
 class Person(APIModel):
