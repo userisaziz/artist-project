@@ -1,11 +1,11 @@
 import type { ReactElement } from 'react';
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen, within } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider } from '../../core/theme/theme-provider';
 import { transport } from '../../core/api/client';
 import type { TransportRequest } from '../../core/api/transport';
 import BookingDetail from '../../../app/customer/booking/[id]';
-import { bookingFixture } from '../../mocks/bookings/bookings';
+import { bookingFixture, multiItemBookingFixture } from '../../mocks/bookings/bookings';
 import { bookingTimeline } from '../../utils/bookings/timeline';
 
 const mockPush = jest.fn();
@@ -56,4 +56,27 @@ it('a booking cancelled before the artist answered has no confirmed step', () =>
   const steps = bookingTimeline(bookingFixture({ status: 'cancelled', responded_at: null, cancelled_at: '2030-10-30T07:00:00Z' }));
   expect(steps.map((s) => s.key)).toEqual(['requested', 'cancelled']);
   expect(steps[1]).toMatchObject({ at: '2030-10-30T07:00:00Z', ended: true });
+});
+
+it('lists every service of a multi-service booking with its own add-ons, answers and the total time', async () => {
+  serve({ status: 200, json: multiItemBookingFixture() });
+  await wrap(<BookingDetail />);
+
+  const summary = await screen.findByLabelText('Your booking');
+  expect(within(summary).getByText('Bridal Classic')).toBeTruthy();
+  expect(within(summary).getByText('+ Guest mehendi × 2 guests')).toBeTruthy();
+  expect(within(summary).getByText('Party makeup × 2 people')).toBeTruthy();
+  expect(within(summary).getByText('Services + add-ons')).toBeTruthy();
+  expect(within(summary).getByText('₹9,500')).toBeTruthy();
+  expect(screen.getByText('Bridal Classic + 1 more')).toBeTruthy();
+  expect(screen.getByText('4 hr')).toBeTruthy();
+  expect(screen.getByLabelText('Your details for Bridal Classic')).toBeTruthy();
+});
+
+it('shows a booking cached before items existed from its legacy fields', async () => {
+  serve({ status: 200, json: { ...bookingFixture({ quantity: 3, quantity_unit: 'person', subtotal_paise: 90000 }), items: undefined } });
+  await wrap(<BookingDetail />);
+
+  const summary = await screen.findByLabelText('Your booking');
+  expect(within(summary).getByText('Bridal Classic × 3 people')).toBeTruthy();
 });

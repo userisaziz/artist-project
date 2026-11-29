@@ -37,13 +37,14 @@ export function decodeCart(raw: string | undefined, services: BookableService[])
 }
 
 /** The booking flow's params: `items` once the cart exists; entering from a service (Service detail, the
- *  storefront, a post) still passes the one service as serviceId / addons / qty. */
-export interface CartParams {
+ *  storefront, a post) still passes the one service as serviceId / addons / qty. A type, not an interface: route
+ *  params must be indexable. */
+export type CartParams = {
   items?: string;
   serviceId?: string;
   addons?: string;
   qty?: string;
-}
+};
 
 export function cartFromParams(params: CartParams, services: BookableService[]): CartItem[] {
   const fromItems = decodeCart(params.items, services);

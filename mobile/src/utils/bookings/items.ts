@@ -1,4 +1,5 @@
 import type { Booking, BookingItem } from '../../types/bookings/bookings';
+import { quantityLabel } from './addons';
 
 /** The services on a booking. A booking cached before items existed has none, so its legacy fields stand in as
  *  the one item it was. */
@@ -29,4 +30,21 @@ export function bookingServiceIds(b: Booking): string[] | null {
 /** An item's service line without its add-ons: unit price × quantity. */
 export function itemServicePaise(item: BookingItem): number {
   return item.unit_price_paise * item.quantity;
+}
+
+/** "Mehendi × 30 boxes" for a per-unit item, the plain name for a package. */
+export function itemTitle(item: BookingItem): string {
+  const count = quantityLabel(item.quantity, item.quantity_unit, item.quantity_unit !== null);
+  return count ? `${item.service_name} × ${count}` : item.service_name;
+}
+
+/** A booking's items as order-summary lines: each service with its own add-ons. */
+export function summaryLines(b: Booking) {
+  return bookingItems(b).map((item) => ({
+    key: item.id,
+    serviceName: item.service_name,
+    servicePaise: itemServicePaise(item),
+    quantityLabel: quantityLabel(item.quantity, item.quantity_unit, item.quantity_unit !== null),
+    addons: item.addons,
+  }));
 }

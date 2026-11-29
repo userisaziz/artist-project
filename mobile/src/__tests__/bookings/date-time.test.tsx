@@ -6,6 +6,7 @@ import { transport } from '../../core/api/client';
 import type { TransportRequest } from '../../core/api/transport';
 import type { ArtistPublic, PublicService } from '../../types/directory/directory';
 import DateTimeScreen from '../../../app/customer/book/[artistId]';
+import { parseQuery } from '../../core/api/query-string';
 
 const mockDismissTo = jest.fn();
 let mockParams: Record<string, string> = {};
@@ -91,4 +92,24 @@ it('offers a retry when the artist cannot be loaded', async () => {
   await wrap(<DateTimeScreen />);
 
   expect(await screen.findByRole('button', { name: 'Try again' })).toBeTruthy();
+});
+
+it('finds slots that fit every service in the cart and shows them with the total time', async () => {
+  mockParams = { artistId: 'a1', items: 's1~1~;s2~2~' };
+  serve({ status: 200, json: artist([service(), service({ id: 's2', name: 'Party makeup', price_paise: 150000, duration_minutes: 60, pricing_unit: 'per_unit', quantity_unit: 'person', min_quantity: 1 })]) });
+  await wrap(<DateTimeScreen />);
+
+  expect(await screen.findByText('Bridal Classic + Party makeup · 4 hr with Ayesha Mehendi Art')).toBeTruthy();
+  expect(screen.getByText('₹8,500')).toBeTruthy(); // ₹5,500 + 2 × ₹1,500
+  const calls = send.mock.calls.map(([r]) => parseQuery(r.path)).filter((q) => q.path === '/artists/a1/availability');
+  expect(calls.length).toBeGreaterThan(0);
+  expect(calls.every((q) => q.all.service_id?.join(',') === 's1,s2')).toBe(true);
+});
+
+it('drops a made-to-order service from the cart but keeps the rest', async () => {
+  mockParams = { artistId: 'a1', items: 's1~1~;s9~1~' };
+  serve({ status: 200, json: artist([service(), service({ id: 's9', name: 'Cake', fulfilment: 'made_to_order' })]) });
+  await wrap(<DateTimeScreen />);
+
+  expect(await screen.findByText(/^Bridal Classic · 3 hr with/)).toBeTruthy();
 });

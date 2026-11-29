@@ -9,16 +9,16 @@ import type { PublicService } from '../../types/directory/directory';
 
 interface SuggestedServicesProps {
   services: PublicService[];
-  /** Booking: each row opens that service (one booking holds one service). */
-  onOpen?: (service: PublicService) => void;
+  /** Booking review: each row adds that service to the booking ("+ Add"). */
+  onAdd?: (service: PublicService) => void;
   /** Quote request: each row is ticked to be quoted in the same enquiry. */
   picked?: string[];
   onToggle?: (service: PublicService) => void;
 }
 
 /** "Goes well with": more of the artist's services, shown while reviewing a booking or asking for a quote. Rows
- *  either open the service or tick it into the quote. Nothing when there are none. */
-export function SuggestedServices({ services, onOpen, picked, onToggle }: SuggestedServicesProps) {
+ *  add the service to the booking or tick it into the quote. Nothing when there are none. */
+export function SuggestedServices({ services, onAdd, picked, onToggle }: SuggestedServicesProps) {
   const theme = useTheme();
   if (!services.length) return null;
   const ticking = onToggle !== undefined;
@@ -34,8 +34,8 @@ export function SuggestedServices({ services, onOpen, picked, onToggle }: Sugges
             key={s.id}
             accessibilityRole={ticking ? 'checkbox' : 'button'}
             accessibilityState={ticking ? { checked: on } : undefined}
-            accessibilityLabel={ticking ? `Ask about ${s.name} too, ${price}` : `${s.name}, ${price}`}
-            onPress={() => (ticking ? onToggle(s) : onOpen?.(s))}
+            accessibilityLabel={ticking ? `Ask about ${s.name} too, ${price}` : `Add ${s.name} to the booking, ${price}`}
+            onPress={() => (ticking ? onToggle(s) : onAdd?.(s))}
             style={{
               flexDirection: 'row',
               alignItems: 'center',
@@ -51,7 +51,14 @@ export function SuggestedServices({ services, onOpen, picked, onToggle }: Sugges
               <AppText variant="label" style={{ color: theme.colors.textPrimary }}>{s.name}</AppText>
               <AppText variant="caption" style={{ color: theme.colors.textMuted }}>{price}</AppText>
             </View>
-            <Icon name={ticking ? (on ? 'check' : 'plus') : 'chevron-right'} size={18} color={theme.colors.brand} />
+            {ticking ? (
+              <Icon name={on ? 'check' : 'plus'} size={18} color={theme.colors.brand} />
+            ) : (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing[1] }}>
+                <Icon name="plus" size={16} color={theme.colors.brand} />
+                <AppText variant="label" style={{ color: theme.colors.brand }}>Add</AppText>
+              </View>
+            )}
           </PressableFeedback>
         );
       })}

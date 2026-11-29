@@ -19,17 +19,16 @@ import { Icon } from '../../../src/components/common/Icon';
 import { usePullToRefresh } from '../../../src/hooks/common/use-pull-to-refresh';
 import { OrderSummary } from '../../../src/components/bookings/OrderSummary';
 import { AnswerList } from '../../../src/components/catalog/AnswerList';
-import { countLabel } from '../../../src/utils/catalog/units';
 import { STATUS_PILL } from '../../../src/utils/bookings/status';
 import { ACCEPT_WINDOW_HOURS, FREE_CANCEL_HOURS, refundDueOnCustomerCancel } from '../../../src/utils/bookings/pricing';
 import { formatWhen } from '../../../src/utils/common/time';
 import { useNow } from '../../../src/hooks/common/use-now';
-import { formatPrice } from '../../../src/utils/common/format';
+import { formatDuration, formatPrice } from '../../../src/utils/common/format';
 import { cancelBooking, withdrawReschedule } from '../../../src/api/bookings/bookings';
 import { errorMessage } from '../../../src/core/api/error-message';
 import { RateBookingCard } from '../../../src/components/reviews/RateBookingCard';
 import { useChatOpener } from '../../../src/hooks/chat/chat';
-import { bookingServiceIds } from '../../../src/utils/bookings/items';
+import { bookingItems, bookingServiceIds, summaryLines } from '../../../src/utils/bookings/items';
 import type { Booking } from '../../../src/types/bookings/bookings';
 
 /** What happened to the deposit once a booking has ended without the service. */
@@ -65,6 +64,7 @@ export default function BookingDetail() {
     );
   }
   const b = booking.data;
+  const items = bookingItems(b);
   const pill = STATUS_PILL[b.status];
   const start = Date.parse(b.start_at);
   const cancellable = (b.status === 'requested' || b.status === 'confirmed') && now < start;
@@ -125,7 +125,8 @@ export default function BookingDetail() {
       </PressableFeedback>
       <Card><BookingTimeline booking={b} /></Card>
       <Card>
-        <InfoRow label="Service" value={b.service_name} />
+        <InfoRow label={items.length > 1 ? 'Services' : 'Service'} value={b.service_name} />
+        <InfoRow label="Duration" value={formatDuration(b.duration_minutes)} />
         <InfoRow label="When" value={formatWhen(b.start_at)} />
         <InfoRow label="Where" value={b.address} />
       </Card>
@@ -135,10 +136,12 @@ export default function BookingDetail() {
           <AppText variant="body" style={{ color: theme.colors.textSecondary }}>{b.note}</AppText>
         </View>
       ) : null}
-      {b.answers.length ? <Card><AnswerList title="Your details for the artist" answers={b.answers} /></Card> : null}
+      {items.filter((i) => i.answers.length).map((i) => (
+        <Card key={i.id}><AnswerList title={items.length > 1 ? `Your details for ${i.service_name}` : 'Your details for the artist'} answers={i.answers} /></Card>
+      ))}
       <RateBookingCard booking={b} />
       <Card>
-        <OrderSummary serviceName={b.service_name} servicePaise={b.subtotal_paise - b.addons.reduce((sum, a) => sum + a.line_paise, 0)} quantityLabel={b.quantity_unit ? countLabel(b.quantity, b.quantity_unit) : undefined} addons={b.addons} />
+        <OrderSummary lines={summaryLines(b)} />
         <Breakdown money={b} paid />
       </Card>
       {reason ? <AppText variant="body" style={{ color: theme.colors.textSecondary }}>{`Reason: ${reason}`}</AppText> : null}

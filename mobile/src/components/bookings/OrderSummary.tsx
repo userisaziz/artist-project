@@ -16,49 +16,66 @@ export interface SummaryAddon {
   line_paise: number;
 }
 
-interface OrderSummaryProps {
+/** One service on the order: its line (unit price × quantity) and its add-ons. */
+export interface SummaryLine {
+  key: string;
   serviceName: string;
   servicePaise: number;
-  /** For a per-unit service, what was booked: the package line reads "× 30 boxes". */
+  /** For a per-unit service, what was booked: the line reads "× 30 boxes". */
   quantityLabel?: string;
   addons: SummaryAddon[];
-  /** Shows a remove control on each add-on line, like a cart. */
-  onRemove?: (addonId: string) => void;
 }
 
-/** What is being booked, line by line: the package, each add-on (× guests) and the total of the two. */
-export function OrderSummary({ serviceName, servicePaise, quantityLabel, addons, onRemove }: OrderSummaryProps) {
+interface OrderSummaryProps {
+  lines: SummaryLine[];
+  /** Shows a remove control on each add-on line, like a cart. */
+  onRemove?: (addonId: string) => void;
+  /** What a screen reader calls the summary. */
+  label?: string;
+}
+
+/** What is being booked, line by line: each service, its add-ons (× guests) and the total of them all. */
+export function OrderSummary({ lines, onRemove, label = 'Your booking' }: OrderSummaryProps) {
   const theme = useTheme();
-  const total = servicePaise + addons.reduce((sum, a) => sum + a.line_paise, 0);
+  const addons = lines.flatMap((l) => l.addons);
+  const total = lines.reduce((sum, l) => sum + l.servicePaise + l.addons.reduce((s, a) => s + a.line_paise, 0), 0);
+  const noun = lines.length > 1 ? 'Services' : 'Service';
   return (
-    <View accessibilityLabel="Your booking" style={{ gap: theme.spacing[0.5] }}>
-      <InfoRow label={quantityLabel ? `${serviceName} × ${quantityLabel}` : serviceName} value={formatPrice(servicePaise)} />
-      {addons.map((a) => {
-        const label = addonLineLabel(a);
-        return (
-          <View key={a.id ?? a.name} style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing[2] }}>
-            <View style={{ flex: 1 }}>
-              <InfoRow label={`+ ${label}`} value={formatPrice(a.line_paise)} />
-            </View>
-            {onRemove && a.id ? (
-              <PressableFeedback
-                accessibilityRole="button"
-                accessibilityLabel={`Remove ${label}`}
-                onPress={() => { if (a.id) onRemove(a.id); }}
-                hitSlop={theme.spacing[3]}
-                style={{ width: theme.spacing[6], height: theme.spacing[6], borderRadius: theme.radii.pill, backgroundColor: theme.colors.neutralSoft, alignItems: 'center', justifyContent: 'center' }}
-              >
-                <Icon name="close" size={14} color={theme.colors.textSecondary} />
-              </PressableFeedback>
-            ) : null}
-          </View>
-        );
-      })}
+    <View accessibilityLabel={label} style={{ gap: theme.spacing[0.5] }}>
+      {lines.map((line) => (
+        <View key={line.key} style={{ gap: theme.spacing[0.5] }}>
+          <InfoRow label={line.quantityLabel ? `${line.serviceName} × ${line.quantityLabel}` : line.serviceName} value={formatPrice(line.servicePaise)} />
+          {line.addons.map((a) => <AddonRow key={a.id ?? a.name} addon={a} onRemove={onRemove} />)}
+        </View>
+      ))}
       {onRemove && !addons.length ? (
         <AppText variant="caption" style={{ color: theme.colors.textMuted }}>No add-ons picked.</AppText>
       ) : null}
       <View style={{ height: 1, backgroundColor: theme.colors.separator, marginVertical: theme.spacing[1.5] }} />
-      <InfoRow label={addons.length ? 'Service + add-ons' : 'Service'} value={formatPrice(total)} strong />
+      <InfoRow label={addons.length ? `${noun} + add-ons` : noun} value={formatPrice(total)} strong />
+    </View>
+  );
+}
+
+function AddonRow({ addon, onRemove }: { addon: SummaryAddon; onRemove?: (addonId: string) => void }) {
+  const theme = useTheme();
+  const label = addonLineLabel(addon);
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing[2] }}>
+      <View style={{ flex: 1 }}>
+        <InfoRow label={`+ ${label}`} value={formatPrice(addon.line_paise)} />
+      </View>
+      {onRemove && addon.id ? (
+        <PressableFeedback
+          accessibilityRole="button"
+          accessibilityLabel={`Remove ${label}`}
+          onPress={() => { if (addon.id) onRemove(addon.id); }}
+          hitSlop={theme.spacing[3]}
+          style={{ width: theme.spacing[6], height: theme.spacing[6], borderRadius: theme.radii.pill, backgroundColor: theme.colors.neutralSoft, alignItems: 'center', justifyContent: 'center' }}
+        >
+          <Icon name="close" size={14} color={theme.colors.textSecondary} />
+        </PressableFeedback>
+      ) : null}
     </View>
   );
 }

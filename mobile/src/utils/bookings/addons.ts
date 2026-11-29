@@ -70,7 +70,8 @@ export function quantityLabel(quantity: number, unit: QuantityUnit | null, perUn
   return perUnit ? countLabel(quantity, unit) : undefined;
 }
 
-/** The unit's word for a count, as the quantity picker reads it: (n) => "boxes". */
-export function quantityNoun(unit: QuantityUnit | null): (count: number) => string {
-  return (count) => unitWord(unit, count);
+/** What a per-unit service's quantity picker offers: from its minimum to MAX_QUANTITY, counted in its unit
+ *  ((n) => "boxes"). */
+export function quantityRange(service: { min_quantity: number; quantity_unit: QuantityUnit | null }) {
+  return { min: service.min_quantity, max: MAX_QUANTITY, noun: (count: number) => unitWord(service.quantity_unit, count) };
 }

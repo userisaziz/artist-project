@@ -12,18 +12,25 @@ interface PackagePickerSheetProps {
   services: PublicService[];
   onPick: (service: PublicService) => void;
   onClose: () => void;
+  /** Review's "Add another service" reuses the sheet: its own title, and rows read "Add …" instead of "Book …". */
+  purpose?: 'book' | 'add';
 }
 
-/** "Book now" with several packages: the customer picks one, then goes on to Date & time. */
-export function PackagePickerSheet({ visible, services, onPick, onClose }: PackagePickerSheetProps) {
+/** "Book now" with several packages: the customer picks one, then goes on to Date & time. Or, while reviewing a
+ *  booking, one more of the artist's services to add to it. */
+export function PackagePickerSheet({ visible, services, onPick, onClose, purpose = 'book' }: PackagePickerSheetProps) {
   const theme = useTheme();
+  const adding = purpose === 'add';
   return (
-    <BottomSheet visible={visible} title="Choose a package" onClose={onClose}>
+    <BottomSheet visible={visible} title={adding ? 'Add another service' : 'Choose a package'} onClose={onClose}>
+      {!services.length ? (
+        <AppText variant="body" style={{ color: theme.colors.textMuted }}>Nothing else from this artist can be added to this booking.</AppText>
+      ) : null}
       {services.map((s) => (
         <PressableFeedback
           key={s.id}
           accessibilityRole="button"
-          accessibilityLabel={`Book ${s.name}`}
+          accessibilityLabel={`${adding ? 'Add' : 'Book'} ${s.name}`}
           onPress={() => onPick(s)}
           style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: theme.radii.md, borderWidth: 1, borderColor: theme.colors.separator }}
         >

@@ -128,5 +128,5 @@ export type SlotFit = 'checking' | 'fits' | 'taken' | 'error';
 export function useSlotFit(artistId: string, serviceIds: readonly string[], startAt: string) {
   const slots = useAvailability(artistId, startAt ? istDateKey(startAt) : '', serviceIds);
   const fit: SlotFit = slots.isError ? 'error' : !slots.data ? 'checking' : offers(slots.data.slots, startAt) ? 'fits' : 'taken';
-  return { fit, retry: () => { void slots.refetch(); } };
+  return { fit, error: slots.error, retry: () => { void slots.refetch(); } };
 }
