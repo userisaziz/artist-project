@@ -8,16 +8,17 @@ from collections import defaultdict
 from datetime import datetime
 from typing import Any, cast
 
-from sqlalchemy import ColumnElement
+from sqlalchemy import ColumnElement, func, or_
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.booking.repository import BookingRepository
 from app.booking.service import approved_artist_id
-from app.core.exceptions import ConflictError, NotFoundError
+from app.core.exceptions import ConflictError, NotFoundError, ValidationError
 from app.notification import service as notification_service
 from app.notification.constants import Kind
 from app.shared.clock import Clock
 from app.shared.pagination import split_page
+from app.shared.search import like_pattern
 from app.shop.constants import OPEN_ORDER, AdminOrderView, ArtistOrderView, OrderStatus
 from app.shop.models import Order, OrderEvent, OrderItem, Product, ShopSettings
 from app.shop.repository import ShopRepository
@@ -42,6 +43,14 @@ def delivery_fee(settings: ShopSettings | None, subtotal: int) -> int:
     if settings.free_delivery_over_paise and subtotal >= settings.free_delivery_over_paise:
         return 0
     return settings.delivery_fee_paise
+
+
+def order_search(q: str) -> ColumnElement[bool]:
+    """Matches the order code or the customer's first and last name. Never the phone: the list shows it to
+    the admin, but a search must not turn a phone number into a lookup key."""
+    pattern = like_pattern(q)
+    name = func.concat_ws(" ", User.first_name, User.last_name)
+    return or_(Order.code.ilike(pattern, escape="\\"), name.ilike(pattern, escape="\\"))
 
 
 def view_filter(view: AdminOrderView | ArtistOrderView) -> list[ColumnElement[bool]]:
@@ -274,17 +283,24 @@ class OrderService:
 
     # --- admin ------------------------------------------------------------------------------------
 
-    async def admin_list(self, view: AdminOrderView, limit: int, cursor: str | None):
-        return await self._page(view_filter(view), limit, cursor)
+    async def admin_list(self, view: AdminOrderView, q: str | None, limit: int, cursor: str | None):
+        where = view_filter(view)
+        if q and q.strip():
+            where.append(order_search(q))
+        return await self._page(where, limit, cursor)
 
     async def admin_summary(self) -> dict[str, Any]:
         return {"counts": await self.shop.order_counts()}
 
-    async def admin_set_status(self, order_id: uuid.UUID, status: OrderStatus, reason: str | None) -> dict[str, Any]:
+    async def admin_set_status(
+        self, order_id: uuid.UUID, status: OrderStatus, reason: str | None, tracking_number: str | None
+    ) -> dict[str, Any]:
         order = await self._locked(order_id)
         if status == OrderStatus.cancelled:
             await self._cancel(order, "admin", reason)
         else:
-            await self._advance(order, status)
+            if tracking_number and status != OrderStatus.shipped:
+                raise ValidationError("A tracking number goes with marking the order shipped")
+            await self._advance(order, status, tracking_number)
         await self.session.flush()
         return await self._out(order_id)

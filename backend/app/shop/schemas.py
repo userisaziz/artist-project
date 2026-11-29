@@ -128,6 +128,8 @@ class ShipIn(APIModel):
 class AdminStatusIn(APIModel):
     status: OrderStatus
     reason: Annotated[str, StringConstraints(strip_whitespace=True, max_length=REASON_MAX)] | None = None
+    # Only with status "shipped"; blank means no tracking number, as on the seller's ship request.
+    tracking_number: Annotated[str, StringConstraints(strip_whitespace=True, max_length=TRACKING_MAX)] | None = None
 
 
 class OrderItemOut(APIModel):

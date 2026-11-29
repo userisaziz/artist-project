@@ -59,11 +59,12 @@ async def restore_product(product_id: uuid.UUID, products: ProductService = Depe
 @router.get("/orders", response_model=OrderPage, status_code=200, summary="Every order, newest first")
 async def list_orders(
     view: AdminOrderView = "all",
+    q: str | None = Query(None, max_length=100),
     limit: int = Query(20, ge=1, le=100),
     cursor: str | None = None,
     orders: OrderService = Depends(get_order_service),
 ) -> dict:
-    items, next_cursor = await orders.admin_list(view, limit, cursor)
+    items, next_cursor = await orders.admin_list(view, q, limit, cursor)
     return {"items": items, "next_cursor": next_cursor}
 
 
@@ -78,4 +79,4 @@ async def order_summary(orders: OrderService = Depends(get_order_service)) -> di
 async def set_order_status(
     order_id: uuid.UUID, body: AdminStatusIn, orders: OrderService = Depends(get_order_service)
 ) -> dict:
-    return await orders.admin_set_status(order_id, body.status, body.reason)
+    return await orders.admin_set_status(order_id, body.status, body.reason, body.tracking_number)

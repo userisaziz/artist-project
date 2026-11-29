@@ -4,9 +4,10 @@ product can override. Customers order; orders split by artist, hold stock, and m
 shipped → delivered (or cancelled). Admins see and manage products and orders."""
 
 import pytest_asyncio
+from sqlalchemy import text
 
 from tests.support.artist import approved_artist
-from tests.support.auth import sign_in
+from tests.support.auth import CUSTOMER_PHONE, sign_in
 from tests.support.booking import setup
 from tests.support.catalog import seed_categories
 from tests.support.queries import count_statements
@@ -191,6 +192,80 @@ async def test_artist_moves_an_order_through_and_marks_it_paid(client, engine):
     assert (shipped.json()["status"], shipped.json()["tracking"]) == ("shipped", "Delhivery 78294410")
     assert delivered.json()["status"] == "delivered"
     assert [e["status"] for e in mine["timeline"]] == ["placed", "confirmed", "shipped", "delivered"]
+
+
+async def test_admin_marks_an_order_shipped_with_or_without_a_tracking_number(client, engine):
+    admin, artist, customer = await setup(client, engine)
+    await client.put(
+        f"{MINE}/settings", headers=artist["headers"], json={"pay_on_delivery": True, "pay_before_shipping": False}
+    )
+    p = await product(client, artist, stock=5)
+    numbered, plain, blank = [
+        (
+            await order(client, customer, [{"product_id": p["id"], "quantity": 1}], {artist["id"]: "pay_on_delivery"})
+        ).json()[0]
+        for _ in range(3)
+    ]
+    for o in (numbered, plain, blank):
+        await client.post(f"{MINE}/orders/{o['id']}/confirm", headers=artist["headers"])
+
+    tracked = await client.post(
+        f"{ADMIN}/orders/{numbered['id']}/status",
+        headers=admin,
+        json={"status": "shipped", "tracking_number": "  Delhivery 78294410 "},
+    )
+    untracked = await client.post(f"{ADMIN}/orders/{plain['id']}/status", headers=admin, json={"status": "shipped"})
+    blank_number = await client.post(
+        f"{ADMIN}/orders/{blank['id']}/status", headers=admin, json={"status": "shipped", "tracking_number": "   "}
+    )
+    wrong_status = await client.post(
+        f"{ADMIN}/orders/{blank['id']}/status", headers=admin, json={"status": "delivered", "tracking_number": "X1"}
+    )
+    seen = (await client.get(f"{SHOP}/orders/{numbered['id']}", headers=customer)).json()
+
+    assert (tracked.json()["status"], tracked.json()["tracking"]) == ("shipped", "Delhivery 78294410")
+    assert seen["tracking"] == "Delhivery 78294410"
+    assert (untracked.status_code, untracked.json()["tracking"]) == (200, None)
+    assert (blank_number.status_code, blank_number.json()["tracking"]) == (200, None)
+    assert wrong_status.status_code == 422
+
+
+async def test_admin_searches_orders_by_code_or_customer_name_with_status_and_paging(client, engine):
+    admin, artist, customer = await setup(client, engine)
+    async with engine.begin() as conn:
+        await conn.execute(
+            text("UPDATE user_account SET first_name='Ananya', last_name='Rao' WHERE phone=:p"), {"p": CUSTOMER_PHONE}
+        )
+    await client.put(
+        f"{MINE}/settings", headers=artist["headers"], json={"pay_on_delivery": True, "pay_before_shipping": False}
+    )
+    p = await product(client, artist, stock=5)
+    first, second = [
+        (
+            await order(client, customer, [{"product_id": p["id"], "quantity": 1}], {artist["id"]: "pay_on_delivery"})
+        ).json()[0]
+        for _ in range(2)
+    ]
+    await client.post(f"{ADMIN}/orders/{second['id']}/status", headers=admin, json={"status": "cancelled"})
+    url = f"{ADMIN}/orders"
+
+    by_name = (await client.get(url, headers=admin, params={"q": "ANANYA rao"})).json()["items"]
+    by_code = (await client.get(url, headers=admin, params={"q": first["code"].lower()})).json()["items"]
+    no_match = (await client.get(url, headers=admin, params={"q": "nobody-by-this-name"})).json()["items"]
+    by_phone = (await client.get(url, headers=admin, params={"q": "9845080001"})).json()["items"]
+    combined = (await client.get(url, headers=admin, params={"q": "rao", "view": "cancelled"})).json()["items"]
+    page_one = await client.get(url, headers=admin, params={"q": "rao", "limit": 1})
+    page_two = await client.get(
+        url, headers=admin, params={"q": "rao", "limit": 1, "cursor": page_one.json()["next_cursor"]}
+    )
+
+    assert {o["id"] for o in by_name} == {first["id"], second["id"]}
+    assert [o["id"] for o in by_code] == [first["id"]]
+    assert no_match == []
+    assert by_phone == []  # phone numbers are not searchable
+    assert [o["id"] for o in combined] == [second["id"]]
+    assert {page_one.json()["items"][0]["id"], page_two.json()["items"][0]["id"]} == {first["id"], second["id"]}
+    assert page_two.json()["next_cursor"] is None
 
 
 async def test_customer_cancels_before_shipping_and_stock_returns(client, engine):
