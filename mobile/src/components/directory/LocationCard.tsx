@@ -28,7 +28,8 @@ export function LocationCard({ phone, onSearch }: LocationCardProps) {
         <AppText variant="subtitle" style={{ fontSize: 14, lineHeight: 19, color: theme.colors.textPrimary }}>See artists near you</AppText>
         <AppText variant="caption" accessibilityLiveRegion="polite" style={{ marginTop: 2, color: phone.error ? theme.colors.error : theme.colors.textMuted }}>{detail}</AppText>
         {phone.locating ? null : (
-          <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.sm, marginTop: theme.spacing[2.5] }}>
+            {/* Wraps: beside the pin badge a narrow phone can't fit both buttons on one line. */}
             <CardButton label="Search your area" primary onPress={onSearch} />
             {phone.blocked
               ? <CardButton label="Open Settings" onPress={() => { void openLocationSettings(); }} />
@@ -51,7 +52,7 @@ function CardButton({ label, primary = false, onPress }: { label: string; primar
         backgroundColor: primary ? theme.colors.brand : theme.colors.surface, borderColor: primary ? theme.colors.brand : theme.colors.separator,
       }}
     >
-      <AppText variant="label" style={{ fontSize: 12.5, color: primary ? theme.colors.textOnBrand : theme.colors.brand }}>{label}</AppText>
+      <AppText variant="label" numberOfLines={1} style={{ fontSize: 12.5, color: primary ? theme.colors.textOnBrand : theme.colors.brand }}>{label}</AppText>
     </PressableFeedback>
   );
 }
