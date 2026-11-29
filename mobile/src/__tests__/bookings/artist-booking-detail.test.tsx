@@ -6,7 +6,7 @@ import { ThemeProvider } from '../../core/theme/theme-provider';
 import { transport } from '../../core/api/client';
 import type { TransportRequest } from '../../core/api/transport';
 import { ArtistBookingDetail } from '../../components/bookings/ArtistBookingDetail';
-import { bookingFixture } from '../../mocks/bookings/bookings';
+import { bookingFixture, multiItemBookingFixture } from '../../mocks/bookings/bookings';
 import { currentToast, dismissToast } from '../../core/toast/toast';
 
 jest.mock('../../context/auth/auth-provider', () => ({
@@ -133,4 +133,24 @@ it('offers a retry when the booking cannot be loaded', async () => {
 
   expect(await screen.findByText('Booking not found')).toBeTruthy();
   expect(screen.getByRole('button', { name: /try again/i })).toBeTruthy();
+});
+
+it('shows each service of a multi-service booking, its add-ons and answers, and the total time', async () => {
+  serve({ [DETAIL]: { status: 200, json: multiItemBookingFixture() } });
+  await wrap(<ArtistBookingDetail bookingId="b-1" onMessage={jest.fn()} isOpeningChat={false} />);
+
+  expect(await screen.findByText('Bridal Classic')).toBeTruthy();
+  expect(screen.getByText('Service 1')).toBeTruthy();
+  expect(screen.getByText('Party makeup × 2 people')).toBeTruthy();
+  expect(screen.getByText('Guest mehendi × 2')).toBeTruthy();
+  expect(screen.getByText('4 hr')).toBeTruthy();
+  expect(screen.getByLabelText('From the customer: Bridal Classic')).toBeTruthy();
+});
+
+it('a multi-service request card names every service', async () => {
+  serve({ [DETAIL]: { status: 200, json: multiItemBookingFixture({ status: 'requested', expires_at: '2099-01-01T00:00:00Z' }) } });
+  await wrap(<ArtistBookingDetail bookingId="b-1" onMessage={jest.fn()} isOpeningChat={false} />);
+
+  expect(await screen.findByText('2 services')).toBeTruthy();
+  expect(screen.getByText('Bridal Classic + Party makeup × 2 people')).toBeTruthy();
 });

@@ -11,7 +11,8 @@ import { useTheme } from '../../../src/core/theme/theme-provider';
 import { useBooking } from '../../../src/hooks/bookings/bookings';
 import { ACCEPT_WINDOW_HOURS } from '../../../src/utils/bookings/pricing';
 import { formatWhen } from '../../../src/utils/common/time';
-import { formatPrice } from '../../../src/utils/common/format';
+import { formatDuration, formatPrice } from '../../../src/utils/common/format';
+import { bookingItems, itemTitle } from '../../../src/utils/bookings/items';
 
 // Spec §2 Booking requested.
 export default function BookingRequested() {
@@ -49,8 +50,11 @@ export default function BookingRequested() {
           ) : null}
           <Card style={{ marginTop: 24 }}>
             <InfoRow label="Booking" value={booking.data.code} />
-            <InfoRow label="Service" value={booking.data.service_name} />
+            {bookingItems(booking.data).map((item, i, all) => (
+              <InfoRow key={item.id} label={all.length > 1 ? `Service ${i + 1}` : 'Service'} value={itemTitle(item)} />
+            ))}
             <InfoRow label="When" value={formatWhen(booking.data.start_at)} />
+            <InfoRow label="Duration" value={formatDuration(booking.data.duration_minutes)} />
             {booking.data.deposit_paise
               ? <InfoRow label="Deposit paid" value={formatPrice(booking.data.deposit_paise)} />
               : <InfoRow label="Pay the artist after the service" value={formatPrice(booking.data.total_paise)} />}

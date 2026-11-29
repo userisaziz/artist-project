@@ -8,7 +8,8 @@ import { Avatar } from '../common/Avatar';
 import { useTheme } from '../../core/theme/theme-provider';
 import { customerName } from '../../utils/bookings/status';
 import { formatWhen, timeLeft } from '../../utils/common/time';
-import { formatMaybePrice } from '../../utils/common/format';
+import { formatDuration, formatMaybePrice } from '../../utils/common/format';
+import { bookingItems, itemTitle } from '../../utils/bookings/items';
 import { Countdown } from './Countdown';
 import type { Booking } from '../../types/bookings/bookings';
 
@@ -27,7 +28,7 @@ interface RequestCardProps {
   onOpen?: () => void;
 }
 
-/** Spec §3 request card: customer and countdown, Service / When / Where / You earn, the note, Decline, Message and Accept. */
+/** Spec §3 request card: customer and countdown, Service(s) / When / Where / You earn, the note, Decline, Message and Accept. */
 export function RequestCard({ booking, now, busy, error, onAccept, onDecline, onMessage, onOpen }: RequestCardProps) {
   const theme = useTheme();
   // Lists recycle card instances (FlashList), so the decline draft is tied to the booking it was typed for:
@@ -40,6 +41,8 @@ export function RequestCard({ booking, now, busy, error, onAccept, onDecline, on
   // Past its answer deadline the server refuses Accept and Decline, so the card stops offering them.
   const expired = timeLeft(booking.expires_at, now).over;
   const name = customerName(booking.customer);
+  const items = bookingItems(booking);
+  const several = items.length > 1;
   const cell = (label: string, value: string, tint?: string) => (
     <View style={{ width: '50%', paddingRight: 8, paddingBottom: 10 }}>
       <AppText variant="caption" style={{ color: theme.colors.textMuted }}>{label}</AppText>
@@ -63,8 +66,8 @@ export function RequestCard({ booking, now, busy, error, onAccept, onDecline, on
         <Countdown deadline={booking.expires_at} now={now} />
       </PressableFeedback>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: 14 }}>
-        {cell('Service', booking.service_name)}
-        {cell('When', formatWhen(booking.start_at))}
+        {cell(several ? `${items.length} services` : 'Service', items.map(itemTitle).join(' + '))}
+        {cell('When', several ? `${formatWhen(booking.start_at)} · ${formatDuration(booking.duration_minutes)}` : formatWhen(booking.start_at))}
         {cell('Where', booking.address)}
         {cell('You earn', formatMaybePrice(booking.artist_earning_paise), theme.colors.brand)}
       </View>

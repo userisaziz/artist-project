@@ -17,14 +17,14 @@ import { useArtistBookingActions } from '../../hooks/bookings/artist-booking-act
 import { useNow } from '../../hooks/common/use-now';
 import { STATUS_PILL, customerName } from '../../utils/bookings/status';
 import { formatWhen } from '../../utils/common/time';
-import { formatMaybePrice, formatPrice } from '../../utils/common/format';
+import { formatDuration, formatMaybePrice, formatPrice } from '../../utils/common/format';
+import { bookingItems, itemTitle } from '../../utils/bookings/items';
 import { openDirections } from '../../utils/common/maps';
 import { amountToCollect } from '../../utils/bookings/pricing';
 import { confirmComplete } from '../../utils/bookings/confirm-complete';
 import type { Booking } from '../../types/bookings/bookings';
 import { AddonLines } from './AddonLines';
 import { AnswerList } from '../catalog/AnswerList';
-import { countLabel } from '../../utils/catalog/units';
 
 const MAX_REASON = 500; // backend ReasonIn
 
@@ -58,6 +58,8 @@ export function ArtistBookingDetail({ bookingId, onMessage, isOpeningChat }: Art
   const name = customerName(b.customer);
   const busy = busyId === b.id;
   const reason = b.decline_reason ?? b.cancel_reason;
+  const items = bookingItems(b);
+  const several = items.length > 1;
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: theme.colors.background }} contentContainerStyle={[frame, { paddingBottom: insets.bottom + theme.spacing.xl, gap: 16 }]}>
@@ -80,10 +82,15 @@ export function ArtistBookingDetail({ bookingId, onMessage, isOpeningChat }: Art
             <AppText variant="subtitle" style={{ flex: 1, color: theme.colors.textPrimary }}>{name}</AppText>
           </View>
           <Card>
-            <InfoRow label="Service" value={b.quantity_unit ? `${b.service_name} × ${countLabel(b.quantity, b.quantity_unit)}` : b.service_name} />
+            {items.map((item, i) => (
+              <View key={item.id}>
+                <InfoRow label={several ? `Service ${i + 1}` : 'Service'} value={itemTitle(item)} />
+                <AddonLines lines={item.addons} />
+              </View>
+            ))}
             <InfoRow label="When" value={formatWhen(b.start_at)} />
+            <InfoRow label="Duration" value={formatDuration(b.duration_minutes)} />
             <InfoRow label="Where" value={b.address} />
-            <AddonLines lines={b.addons} />
           </Card>
           <Card>
             <InfoRow label="Booking total" value={formatPrice(b.total_paise)} />
@@ -91,7 +98,9 @@ export function ArtistBookingDetail({ bookingId, onMessage, isOpeningChat }: Art
             <InfoRow label="You earn" value={formatMaybePrice(b.artist_earning_paise)} strong tint={theme.colors.brand} />
             {b.status === 'confirmed' ? <InfoRow label="Collect from the customer" value={formatPrice(amountToCollect(b))} strong /> : null}
           </Card>
-          {b.answers.length ? <Card><AnswerList title="From the customer" answers={b.answers} /></Card> : null}
+          {items.filter((item) => item.answers.length).map((item) => (
+            <Card key={item.id}><AnswerList title={several ? `From the customer: ${item.service_name}` : 'From the customer'} answers={item.answers} /></Card>
+          ))}
           {b.note ? (
             <View style={{ borderRadius: theme.radii.md, backgroundColor: theme.colors.washTop, padding: 12 }}>
               <AppText variant="caption" style={{ color: theme.colors.textMuted }}>Customer’s note</AppText>

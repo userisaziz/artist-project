@@ -5,7 +5,7 @@ import { ThemeProvider } from '../../core/theme/theme-provider';
 import { transport } from '../../core/api/client';
 import type { TransportRequest } from '../../core/api/transport';
 import BookingRequested from '../../../app/customer/book/done';
-import { bookingFixture } from '../../mocks/bookings/bookings';
+import { bookingFixture, multiItemBookingFixture } from '../../mocks/bookings/bookings';
 
 jest.mock('../../context/auth/auth-provider', () => ({
   useAuth: () => ({ user: jest.requireActual('../../mocks/auth/auth').userFixture }),
@@ -43,4 +43,13 @@ it('shows the error state when the booking cannot be loaded', async () => {
 
   expect(await screen.findByText(/not found/i)).toBeTruthy();
   expect(screen.queryByText(/^Waiting for /)).toBeNull();
+});
+
+it('lists each service of the request and the total time', async () => {
+  serve(multiItemBookingFixture({ status: 'requested' }));
+  await wrap(<BookingRequested />);
+
+  expect(await screen.findByText('Bridal Classic')).toBeTruthy();
+  expect(screen.getByText('Party makeup × 2 people')).toBeTruthy();
+  expect(screen.getByText('4 hr')).toBeTruthy();
 });
