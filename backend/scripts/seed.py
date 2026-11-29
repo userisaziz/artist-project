@@ -793,12 +793,13 @@ ARTIST_WEEK: dict[str, tuple[Day, ...]] = {
         _works(10, 19),
         _works(10, 15),
     ),
+    # Lakshmi's studio stays open late: her ten-hour canvas only fits a ten-hour day.
     "Lakshmi Canvas Art": (
-        _works(10, 18),
-        _works(10, 18),
-        _works(10, 18),
-        _works(10, 18),
-        _works(10, 18),
+        _works(10, 20),
+        _works(10, 20),
+        _works(10, 20),
+        _works(10, 20),
+        _works(10, 20),
         _shut(),
         _shut(),
     ),
@@ -1717,7 +1718,8 @@ async def seed_schedule(session, now: datetime, profiles: dict[str, ArtistProfil
     for business, week in ARTIST_WEEK.items():
         artist_id = profiles[business].id
         for weekday, hours in enumerate(week):
-            if await session.get(ArtistWorkingHour, (artist_id, weekday)) is None:
+            # The key is (artist, weekday, opening hour) now that a weekday can hold several blocks.
+            if await session.get(ArtistWorkingHour, (artist_id, weekday, hours.open_hour)) is None:
                 session.add(
                     ArtistWorkingHour(
                         artist_id=artist_id,
