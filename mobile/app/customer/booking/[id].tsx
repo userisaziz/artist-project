@@ -28,7 +28,7 @@ import { cancelBooking, withdrawReschedule } from '../../../src/api/bookings/boo
 import { errorMessage } from '../../../src/core/api/error-message';
 import { RateBookingCard } from '../../../src/components/reviews/RateBookingCard';
 import { useChatOpener } from '../../../src/hooks/chat/chat';
-import { bookingItems, bookingServiceIds, summaryLines } from '../../../src/utils/bookings/items';
+import { bookingItems, bookingSlotItems, summaryLines } from '../../../src/utils/bookings/items';
 import type { Booking } from '../../../src/types/bookings/bookings';
 
 /** What happened to the deposit once a booking has ended without the service. */
@@ -75,7 +75,7 @@ export default function BookingDetail() {
       ? `Your ${deposit} deposit will be refunded.`
       : `It’s less than ${FREE_CANCEL_HOURS} hours to the start, so the ${deposit} deposit won’t be refunded.`;
   const reason = b.decline_reason ?? b.cancel_reason;
-  const movable = b.status === 'confirmed' && now < start && !b.reschedule && bookingServiceIds(b) !== null;
+  const movable = b.status === 'confirmed' && now < start && !b.reschedule && bookingSlotItems(b) !== null;
   const ended = refundLine(b);
 
   const withdraw = async () => {

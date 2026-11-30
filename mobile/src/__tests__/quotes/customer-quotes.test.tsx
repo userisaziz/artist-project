@@ -95,7 +95,7 @@ describe('sending an enquiry', () => {
     const onSent = jest.fn();
     const babyName = { key: 'baby_name', label: "Baby's name", scope: 'booking' as const, type: 'text' as const, required: true, options: [], min: null, max: null, unit: null, help: null };
     const service = {
-      id: 's9', name: 'Aqiqah Sweet Box', booking_fields: [babyName], pricing_unit: 'per_unit' as const, quantity_unit: 'box' as const, min_quantity: 25,
+      id: 's9', name: 'Aqiqah Sweet Box', booking_fields: [babyName], pricing_unit: 'per_unit' as const, quantity_unit: 'box' as const, min_quantity: 25, duration_per_unit: false,
       addons: [{ id: 'ad1', name: 'Name ribbon', price_paise: 3000, per_person: true }],
     };
     const cards = { ...service, id: 's10', name: 'Thank-you Cards', price_paise: 2000, fulfilment: 'made_to_order' as const, details: [], included_items: [], booking_count: 0, photo_url: null, category: null, subcategory: null, description: null, duration_minutes: 60 };

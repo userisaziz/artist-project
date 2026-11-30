@@ -13,9 +13,10 @@ import { useStillAvailable } from '../../../src/hooks/directory/directory';
 import { requestReschedule } from '../../../src/api/bookings/bookings';
 import { errorMessage } from '../../../src/core/api/error-message';
 import { formatWhen } from '../../../src/utils/common/time';
-import { bookingServiceIds } from '../../../src/utils/bookings/items';
+import { bookingSlotItems } from '../../../src/utils/bookings/items';
+import type { AvailabilityItem } from '../../../src/types/directory/directory';
 
-const NONE: string[] = [];
+const NONE: AvailabilityItem[] = [];
 
 // Booking → Change time: pick a new open start for the same services; the artist accepts or declines it.
 // The app layer composes bookings (the request) and directory (the slot picker).
@@ -31,15 +32,15 @@ export default function RescheduleBooking() {
   const [error, setError] = useState<string | null>(null);
   const b = booking.data;
   // Every service on the booking: the new slot must fit all of them back to back.
-  const serviceIds = b ? bookingServiceIds(b) : null;
-  const chosen = useStillAvailable(b?.artist.id ?? '', serviceIds ?? NONE, startAt);
+  const slotItems = b ? bookingSlotItems(b) : null;
+  const chosen = useStillAvailable(b?.artist.id ?? '', slotItems ?? NONE, startAt);
 
-  if (!b || !serviceIds) {
+  if (!b || !slotItems) {
     return (
       <View style={{ flex: 1, paddingTop: insets.top + theme.spacing.sm, paddingHorizontal: theme.spacing.md, backgroundColor: theme.colors.background }}>
         <BackHeader title="Change time" />
         {booking.isError ? <ErrorView error={booking.error} onRetry={() => { void booking.refetch(); }} /> : null}
-        {b && !serviceIds ?<AppText variant="body" style={{ color: theme.colors.textSecondary, marginTop: 16 }}>This service is no longer offered, so the booking can’t be moved. Message the artist instead.</AppText> : null}
+        {b && !slotItems ?<AppText variant="body" style={{ color: theme.colors.textSecondary, marginTop: 16 }}>This service is no longer offered, so the booking can’t be moved. Message the artist instead.</AppText> : null}
         {!b && !booking.isError ? <LoadingView /> : null}
       </View>
     );
@@ -65,7 +66,7 @@ export default function RescheduleBooking() {
         <BackHeader title="Change time" />
         <AppText variant="body" style={{ color: theme.colors.textSecondary, marginTop: 8 }}>{`${b.service_name} with ${b.artist.business_name}`}</AppText>
         <AppText variant="caption" style={{ color: theme.colors.textMuted, marginTop: 4 }}>{`Now booked for ${formatWhen(b.start_at)}. It stays booked until ${b.artist.business_name} accepts the new time.`}</AppText>
-        <SlotPicker artistId={b.artist.id} serviceIds={serviceIds} value={startAt} onChange={setStartAt} />
+        <SlotPicker artistId={b.artist.id} items={slotItems} value={startAt} onChange={setStartAt} />
       </ScrollView>
       <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: theme.spacing.md, paddingTop: 12, paddingBottom: insets.bottom + 12, backgroundColor: theme.colors.surface, borderTopWidth: 1, borderTopColor: theme.colors.separator, gap: 8 }}>
         <AppText variant="subtitle" style={{ fontSize: 14.5, color: chosen && !same ? theme.colors.textPrimary : theme.colors.textMuted }}>

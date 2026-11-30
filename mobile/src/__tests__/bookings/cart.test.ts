@@ -6,7 +6,7 @@ import { quantityLabel } from '../../utils/bookings/addons';
 import type { BookableService, CartItem } from '../../types/bookings/bookings';
 
 const service = (over: Partial<BookableService> = {}): BookableService => ({
-  id: 's1', name: 'Bridal Classic', price_paise: 550000, duration_minutes: 180, pricing_unit: 'package', quantity_unit: null, min_quantity: 1,
+  id: 's1', name: 'Bridal Classic', price_paise: 550000, duration_minutes: 180, pricing_unit: 'package', quantity_unit: null, min_quantity: 1, duration_per_unit: false,
   fulfilment: 'appointment', addons: [], booking_fields: [], ...over,
 });
 const BRIDAL = service({

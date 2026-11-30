@@ -13,6 +13,7 @@ export const templateServiceFixture: ServiceItem = {
   pricing_unit: 'package',
   quantity_unit: null,
   min_quantity: 1,
+  duration_per_unit: false,
   attributes: {},
   description: null,
   status: 'approved',

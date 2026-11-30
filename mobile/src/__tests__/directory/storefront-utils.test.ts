@@ -3,7 +3,7 @@ import { countLabel } from '../../utils/catalog/units';
 import type { PublicService } from '../../types/directory/directory';
 
 const service = (id: string, booking_count: number): PublicService => ({
-  id, name: id, description: null, price_paise: 100000, duration_minutes: 60, category: null, subcategory: null, booking_count, included_items: [], addons: [], photo_url: null, pricing_unit: 'package' as const, quantity_unit: null, min_quantity: 1, fulfilment: 'appointment' as const, details: [], booking_fields: [],
+  id, name: id, description: null, price_paise: 100000, duration_minutes: 60, category: null, subcategory: null, booking_count, included_items: [], addons: [], photo_url: null, pricing_unit: 'package' as const, quantity_unit: null, min_quantity: 1, duration_per_unit: false, fulfilment: 'appointment' as const, details: [], booking_fields: [],
 });
 
 it('shows reply time in minutes under an hour, then in hours', () => {

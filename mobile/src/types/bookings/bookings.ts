@@ -41,6 +41,8 @@ export interface BookableService {
   pricing_unit: PricingUnit;
   quantity_unit: QuantityUnit | null;
   min_quantity: number;
+  /** per_unit only: true when the duration is for each unit (booked time = duration × quantity); always false for a package. */
+  duration_per_unit: boolean;
   fulfilment: Fulfilment;
   addons: ServiceAddon[];
   booking_fields: FieldDef[];

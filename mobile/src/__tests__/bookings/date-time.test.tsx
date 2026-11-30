@@ -23,7 +23,7 @@ jest.setTimeout(20_000);
 
 const service = (over: Partial<PublicService> = {}): PublicService => ({
   id: 's1', name: 'Bridal Classic', description: null, price_paise: 550000, duration_minutes: 180, booking_count: 0, included_items: [], addons: [],
-  photo_url: null, pricing_unit: 'package', quantity_unit: null, min_quantity: 1, fulfilment: 'appointment', details: [], booking_fields: [],
+  photo_url: null, pricing_unit: 'package', quantity_unit: null, min_quantity: 1, duration_per_unit: false, fulfilment: 'appointment', details: [], booking_fields: [],
   category: null, subcategory: null, ...over,
 });
 const artist = (services: PublicService[]): ArtistPublic => ({

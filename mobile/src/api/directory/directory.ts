@@ -1,6 +1,6 @@
 import { request } from '../../core/api/client';
 import { withQuery } from '../../core/api/query-string';
-import type { ArtistCardPage, ArtistPublic, Availability, DirectorySort } from '../../types/directory/directory';
+import type { ArtistCardPage, ArtistPublic, Availability, AvailabilityItem, DirectorySort } from '../../types/directory/directory';
 
 // Public artist directory (spec §1.3): no auth.
 export interface DirectoryFilter {
@@ -26,7 +26,9 @@ export function listArtists(filter: DirectoryFilter = {}) {
 export function getArtist(id: string) {
   return request<ArtistPublic>(`/artists/${encodeURIComponent(id)}`, undefined, { method: 'GET' });
 }
-/** One date's slots for the services booked together: each slot is as long as their durations added up. */
-export function getAvailability(artistId: string, date: string, serviceIds: readonly string[]) {
-  return request<Availability>(withQuery(`/artists/${encodeURIComponent(artistId)}/availability`, { date, service_id: serviceIds }), undefined, { method: 'GET' });
+/** One date's slots for the services booked together: each slot is as long as their times added up. `quantity`
+ *  repeats in step with `service_id` (a service timed per unit takes longer for more people). */
+export function getAvailability(artistId: string, date: string, items: readonly AvailabilityItem[]) {
+  const query = { date, service_id: items.map((i) => i.service_id), quantity: items.map((i) => i.quantity) };
+  return request<Availability>(withQuery(`/artists/${encodeURIComponent(artistId)}/availability`, query), undefined, { method: 'GET' });
 }

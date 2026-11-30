@@ -103,7 +103,7 @@ it('a taken time shows why and stays on the screen', async () => {
   expect(mockBack).not.toHaveBeenCalled();
 });
 
-it('a multi-service booking looks for a time that fits all its services', async () => {
+it('a multi-service booking looks for a time that fits all its services, at their quantities', async () => {
   const day = (iso: string) => new URLSearchParams(iso.split('?')[1]).get('date') ?? '';
   serve({
     'GET /bookings/b-1': multiItemBookingFixture(),
@@ -114,7 +114,7 @@ it('a multi-service booking looks for a time that fits all its services', async 
   expect(await screen.findByRole('button', { name: '12:00 PM, available' })).toBeTruthy();
   const asked = send.mock.calls.map(([r]) => parseQuery(r.path)).filter((q) => q.path === '/artists/a1/availability');
   expect(asked.length).toBeGreaterThan(0);
-  expect(asked.every((q) => q.all.service_id?.join(',') === 's1,s2')).toBe(true);
+  expect(asked.every((q) => q.all.service_id?.join(',') === 's1,s2' && q.all.quantity?.join(',') === '1,2')).toBe(true);
 });
 
 it('a booking with a service that is no longer offered can’t be moved', async () => {

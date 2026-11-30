@@ -18,6 +18,11 @@ export interface CustomServiceInput extends ServiceExtrasInput {
   price_paise: number;
   duration_minutes: number;
   description?: string | null;
+  pricing_unit?: PricingUnit;
+  quantity_unit?: QuantityUnit | null;
+  min_quantity?: number;
+  /** per_unit: left out, the server times it per unit for a person or an hour, else once. */
+  duration_per_unit?: boolean;
 }
 
 /** PATCH /artists/me/custom-services/{id}: any field; any edit sends the service back to review. */
@@ -30,6 +35,8 @@ export interface ServicePricePatch {
   pricing_unit?: PricingUnit;
   quantity_unit?: QuantityUnit | null;
   min_quantity?: number;
+  /** per_unit: left out, the server times it per unit for a person or an hour, else once. */
+  duration_per_unit?: boolean;
   /** Sent replaces all of a listed service's details. */
   attributes?: Record<string, FieldValue>;
 }

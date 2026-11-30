@@ -56,7 +56,7 @@ export default function ReviewAndPay() {
   const artist = useArtistPublic(artistId);
   const cart = useBookingCart(params, artist.data?.services);
   // Adding or removing a service changes how long the booking is: the chosen start is checked again each time.
-  const slot = useSlotFit(artistId, cart.serviceIds, startAt);
+  const slot = useSlotFit(artistId, cart.items, startAt);
   const fields = useFieldSets();
   const now = useNow();
   const [address, setAddress] = useState('');

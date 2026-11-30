@@ -92,10 +92,6 @@ export function cartTitle(lines: CartLine[]): string {
   return lines.map((l) => l.service.name).join(' + ');
 }
 
-export function cartServiceIds(items: CartItem[]): string[] {
-  return items.map((i) => i.service_id);
-}
-
 /** The artist's services that can still be added: bookable and not in the cart yet; none once it is full. */
 export function addableServices<S extends BookableService>(services: S[], items: CartItem[]): S[] {
   if (items.length >= MAX_BOOKING_ITEMS) return [];

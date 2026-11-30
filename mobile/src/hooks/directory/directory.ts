@@ -3,7 +3,7 @@ import { keepPreviousData, useInfiniteQuery, useQuery, useQueryClient, type Infi
 import * as directoryApi from '../../api/directory/directory';
 import { istDateKey } from '../../utils/common/time';
 import type { DirectoryFilter } from '../../api/directory/directory';
-import type { ArtistCard, ArtistCardPage, CustomerPlace } from '../../types/directory/directory';
+import type { ArtistCard, ArtistCardPage, AvailabilityItem, CustomerPlace } from '../../types/directory/directory';
 
 const PAGE_SIZE = 20;
 
@@ -17,7 +17,8 @@ export const directoryKeys = {
   topRated: (place: CustomerPlace | null) => ['directory', 'top-rated', ...placeKey(place)] as const,
   search: (filter: ExploreSearch) => ['directory', 'search', filter] as const,
   artist: (id: string) => ['directory', 'artist', id] as const,
-  availability: (artistId: string, date: string, serviceIds: readonly string[]) => ['directory', 'availability', artistId, date, [...serviceIds]] as const,
+  availability: (artistId: string, date: string, items: readonly AvailabilityItem[]) =>
+    ['directory', 'availability', artistId, date, items.map((i) => `${i.service_id}×${i.quantity}`)] as const,
 };
 
 /** GET /artists, page by page (Home's carousels). With a point (the phone's position or a searched area) the server
@@ -102,12 +103,13 @@ export function usePrefetchArtist() {
   );
 }
 
-/** One date's slots for the services booked together (several services make each slot longer). */
-export function useAvailability(artistId: string, date: string, serviceIds: readonly string[]) {
+/** One date's slots for the services booked together, at their quantities (several services, or more people for
+ *  one timed per person, make each slot longer). */
+export function useAvailability(artistId: string, date: string, items: readonly AvailabilityItem[]) {
   return useQuery({
-    queryKey: directoryKeys.availability(artistId, date, serviceIds),
-    queryFn: () => directoryApi.getAvailability(artistId, date, serviceIds),
-    enabled: !!artistId && serviceIds.length > 0 && !!date,
+    queryKey: directoryKeys.availability(artistId, date, items),
+    queryFn: () => directoryApi.getAvailability(artistId, date, items),
+    enabled: !!artistId && items.length > 0 && !!date,
     staleTime: 0, // slots go fast: always refetch when the date is shown again
   });
 }
@@ -116,17 +118,18 @@ const offers = (slots: { start_at: string; available: boolean }[] | undefined, s
   !!slots?.some((s) => s.start_at === startAt && s.available);
 
 /** The picked start only while that day's slots still offer it (a refetch after a conflict can take it away). */
-export function useStillAvailable(artistId: string, serviceIds: readonly string[], startAt: string | null): string | null {
-  const slots = useAvailability(artistId, startAt ? istDateKey(startAt) : '', serviceIds);
+export function useStillAvailable(artistId: string, items: readonly AvailabilityItem[], startAt: string | null): string | null {
+  const slots = useAvailability(artistId, startAt ? istDateKey(startAt) : '', items);
   return startAt && offers(slots.data?.slots, startAt) ? startAt : null;
 }
 
 export type SlotFit = 'checking' | 'fits' | 'taken' | 'error';
 
-/** Whether a start already chosen still fits these services (adding one makes the booking longer, so a start that
- *  fitted may now run into another booking or past the artist's hours), re-checked whenever they change. */
-export function useSlotFit(artistId: string, serviceIds: readonly string[], startAt: string) {
-  const slots = useAvailability(artistId, startAt ? istDateKey(startAt) : '', serviceIds);
+/** Whether a start already chosen still fits these services (adding one, or more people for one timed per person,
+ *  makes the booking longer, so a start that fitted may now run into another booking or past the artist's hours),
+ *  re-checked whenever they change. */
+export function useSlotFit(artistId: string, items: readonly AvailabilityItem[], startAt: string) {
+  const slots = useAvailability(artistId, startAt ? istDateKey(startAt) : '', items);
   const fit: SlotFit = slots.isError ? 'error' : !slots.data ? 'checking' : offers(slots.data.slots, startAt) ? 'fits' : 'taken';
   return { fit, error: slots.error, retry: () => { void slots.refetch(); } };
 }

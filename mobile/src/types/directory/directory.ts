@@ -87,6 +87,8 @@ export interface PublicService {
   pricing_unit: PricingUnit;
   quantity_unit: QuantityUnit | null;
   min_quantity: number;
+  /** per_unit only: true when the duration is for each unit (booked time = duration × quantity); always false for a package. */
+  duration_per_unit: boolean;
   /** made_to_order: customers ask for a quote instead of booking a slot. */
   fulfilment: Fulfilment;
   /** The artist's answers to the listing fields, labelled. */
@@ -118,6 +120,12 @@ export interface ArtistPublic extends ArtistCard {
 export interface Slot {
   start_at: string;
   available: boolean;
+}
+
+/** One service a slot must fit, and how many units of it (a per-unit service timed per unit takes longer for more). */
+export interface AvailabilityItem {
+  service_id: string;
+  quantity: number;
 }
 
 /** GET /artists/{id}/availability: hourly IST slots for one date. */

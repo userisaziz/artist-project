@@ -21,10 +21,11 @@ export function bookingItems(b: Booking): BookingItem[] {
   }];
 }
 
-/** The services to find a new time for, or null when one of them is no longer offered (it can't be moved then). */
-export function bookingServiceIds(b: Booking): string[] | null {
-  const ids = bookingItems(b).map((i) => i.service_id);
-  return ids.every((id): id is string => !!id) ? ids : null;
+/** The services (at their quantities) to find a new time for, or null when one of them is no longer offered (it
+ *  can't be moved then). */
+export function bookingSlotItems(b: Booking): { service_id: string; quantity: number }[] | null {
+  const items = bookingItems(b);
+  return items.every((i) => !!i.service_id) ? items.map((i) => ({ service_id: i.service_id ?? '', quantity: i.quantity })) : null;
 }
 
 /** An item's service line without its add-ons: unit price × quantity. */

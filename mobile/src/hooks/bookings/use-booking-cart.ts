@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useRouter } from 'expo-router';
 import {
-  addToCart, cartAddonCount, cartDuration, cartFromParams, cartLines, cartServiceIds, cartSubtotal, cartTitle, encodeCart, removeFromCart,
+  addToCart, cartAddonCount, cartDuration, cartFromParams, cartLines, cartSubtotal, cartTitle, encodeCart, removeFromCart,
   updateCartItem, type CartParams,
 } from '../../utils/bookings/cart';
 import type { BookableService, BookingAddonPick, CartItem } from '../../types/bookings/bookings';
@@ -25,7 +25,6 @@ export function useBookingCart(params: CartParams, services: BookableService[] |
     items,
     lines,
     encoded: encodeCart(items),
-    serviceIds: cartServiceIds(items),
     subtotal: cartSubtotal(lines),
     duration: cartDuration(lines),
     addonCount: cartAddonCount(lines),

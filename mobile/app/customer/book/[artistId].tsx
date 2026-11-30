@@ -32,7 +32,7 @@ export default function DateTimeScreen() {
   const ready = cart.items.length > 0;
   const extras = addonCountLabel(cart.addonCount);
   // A slot that turned out to be taken (refetch after a conflict) is no longer a choice.
-  const chosen = useStillAvailable(artistId, cart.serviceIds, startAt);
+  const chosen = useStillAvailable(artistId, cart.items, startAt);
 
   const pickSlot = (s: string | null) => { setStartAt(s); if (s) setNotice(null); };
   const backToArtist = () => router.dismissTo({ pathname: '/customer/artist/[id]', params: { id: artistId } });
@@ -55,7 +55,7 @@ export default function DateTimeScreen() {
         {artist.isPending ? <LoadingView label="Loading the artist" /> : null}
         {artist.isError ? <ErrorView error={artist.error} onRetry={() => { void artist.refetch(); }} /> : null}
         {artist.data && !ready ? <ServiceUnavailable artistName={artist.data.business_name} onBack={backToArtist} /> : null}
-        {ready ? <SlotPicker artistId={artistId} serviceIds={cart.serviceIds} value={startAt} onChange={pickSlot} /> : null}
+        {ready ? <SlotPicker artistId={artistId} items={cart.items} value={startAt} onChange={pickSlot} /> : null}
       </ScrollView>
 
       {ready ? (

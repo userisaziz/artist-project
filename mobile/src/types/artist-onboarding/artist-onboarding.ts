@@ -18,6 +18,8 @@ export interface ServiceItem {
   pricing_unit: PricingUnit;
   quantity_unit: QuantityUnit | null;
   min_quantity: number;
+  /** per_unit only: true when the duration is for each unit (booked time = duration × quantity); always false for a package. */
+  duration_per_unit: boolean;
   /** The artist's answers to the subcategory's listing fields, by key. */
   attributes: Record<string, FieldValue>;
   description: string | null;
@@ -105,6 +107,8 @@ export interface ServiceInput extends ServiceExtrasInput {
   /** per_unit: defaults to the category's unit. */
   quantity_unit?: QuantityUnit | null;
   min_quantity?: number;
+  /** per_unit: left out, the server times it per unit for a person or an hour, else once. */
+  duration_per_unit?: boolean;
   attributes?: Record<string, FieldValue>;
 }
 
