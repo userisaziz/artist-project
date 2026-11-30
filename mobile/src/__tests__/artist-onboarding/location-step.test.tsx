@@ -144,6 +144,8 @@ it('"Pick on the map" opens at the chosen area without asking for location, and 
   await fireEvent.press(screen.getByRole('button', { name: 'Confirm location' }));
 
   await waitFor(() => expect(screen.getByLabelText('Pincode').props.value).toBe('411045'));
+  // Continue stays disabled until the pin's area is looked up, as a user would see.
+  expect(await screen.findByRole('button', { name: 'Area: Baner. Change area' })).toBeTruthy();
   await fireEvent.press(screen.getByRole('button', { name: 'Continue' }));
   await waitFor(() => expect(saves()).toHaveLength(1));
   expect(saves()[0].body).toMatchObject({ area_id: 3, latitude: BANER.latitude, longitude: BANER.longitude });
