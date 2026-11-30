@@ -64,7 +64,8 @@ it('switches to per-unit pricing with a unit and minimum, and states the subcate
   expect(await screen.findByText('“Edited photos” is required')).toBeTruthy();
 
   await fireEvent.changeText(screen.getByLabelText('Edited photos · photos'), '300');
-  await fireEvent.press(screen.getByRole('checkbox', { name: 'Premium' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Album (optional), not chosen' }));
+  await fireEvent.press(await screen.findByRole('button', { name: 'Premium' }));
   await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
   await waitFor(() => expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({
     pricing_unit: 'per_unit',
