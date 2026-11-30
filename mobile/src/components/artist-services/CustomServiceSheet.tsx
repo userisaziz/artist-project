@@ -14,6 +14,7 @@ import { pricingDraftSchema } from '../../utils/artist-services/service-pricing'
 import type { ServiceItem } from '../../types/artist-onboarding/artist-onboarding';
 import type { CustomServiceInput } from '../../types/artist-services/artist-services';
 import type { CatalogCategory } from '../../types/catalog/catalog';
+import { PricingChooser, pricingDraftFrom, pricingPayload, type UnitPricingDraft } from '../catalog/PricingChooser';
 
 const MAX_NAME = 120; // backend CustomServiceIn
 const MAX_DESCRIPTION = 1000;
@@ -51,9 +52,19 @@ export function CustomServiceSheet({ categories, service, onClose, onSubmit }: C
   const [suggestion, setSuggestion] = useState('');
   const [extras, setExtras] = useState(service ? draftFromService(service) : EMPTY_EXTRAS);
   const [photo, setPhoto] = useState<ServicePhotoDraft>({ url: service?.photo_url ?? null });
+  const [pricing, setPricing] = useState<UnitPricingDraft>(() => (service
+    ? pricingDraftFrom(service.pricing_unit, service.quantity_unit, service.min_quantity, null, service.duration_per_unit)
+    : pricingDraftFrom('package', null, 1, null)));
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const category = withSubs.find((c) => c.id === categoryId) ?? null;
+
+  // A new service counts in the subcategory's unit until the artist picks another.
+  const pickSub = (id: number) => {
+    setSubId(id);
+    const unit = category?.subcategories.find((s) => s.id === id)?.default_unit ?? null;
+    if (!service && unit) setPricing((p) => (p.pricingUnit === 'package' ? pricingDraftFrom('package', null, 1, unit) : p));
+  };
 
   const pickCategory = (id: number) => {
     const next = withSubs.find((c) => c.id === id);
@@ -70,9 +81,11 @@ export function CustomServiceSheet({ categories, service, onClose, onSubmit }: C
     if (!priced.success) return priced.error.issues[0].message;
     const extra = extrasDraftSchema.safeParse(extras);
     if (!extra.success) return extra.error.issues[0].message;
+    const unitPricing = pricingPayload(pricing);
+    if (!unitPricing.value) return unitPricing.error ?? 'Check the pricing.';
     const place = subId === SUGGEST ? { suggested_subcategory: { parent_id: categoryId, name: suggestion.trim() } } : { subcategory_id: subId };
     const photoChange = photo.key === undefined ? {} : { photo_key: photo.key };
-    return { ...place, name: name.trim(), ...priced.data, description: description.trim() || null, ...extra.data, ...photoChange };
+    return { ...place, name: name.trim(), ...priced.data, ...unitPricing.value, description: description.trim() || null, ...extra.data, ...photoChange };
   };
 
   const save = async () => {
@@ -104,7 +117,7 @@ export function CustomServiceSheet({ categories, service, onClose, onSubmit }: C
       </View>
       {category ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-          {category.subcategories.map((s) => <Chip key={s.id} label={s.name} selected={subId === s.id} onPress={() => setSubId(s.id)} />)}
+          {category.subcategories.map((s) => <Chip key={s.id} label={s.name} selected={subId === s.id} onPress={() => pickSub(s.id)} />)}
           {!service ? <Chip label="+ Suggest a new one" selected={subId === SUGGEST} onPress={() => setSubId(SUGGEST)} /> : null}
         </View>
       ) : null}
@@ -119,12 +132,13 @@ export function CustomServiceSheet({ categories, service, onClose, onSubmit }: C
       <AppTextField label="Service name" value={name} onChangeText={setName} maxLength={MAX_NAME} placeholder="e.g. Glitter Arabic" />
       <View style={{ flexDirection: 'row', gap: 10 }}>
         <View style={{ flex: 1 }}>
-          <AppTextField label="Price (₹)" value={price} onChangeText={setPrice} keyboardType="number-pad" placeholder="2500" />
+          <AppTextField label={pricing.pricingUnit === 'per_unit' ? `Price per ${pricing.unit} (₹)` : 'Price (₹)'} value={price} onChangeText={setPrice} keyboardType="number-pad" placeholder="2500" />
         </View>
         <View style={{ flex: 1 }}>
           <AppTextField label="Duration (minutes)" value={minutes} onChangeText={setMinutes} keyboardType="number-pad" placeholder="60" />
         </View>
       </View>
+      <PricingChooser value={pricing} onChange={setPricing} />
       <AppTextField label="Description (optional)" value={description} onChangeText={setDescription} maxLength={MAX_DESCRIPTION} placeholder="About this service" />
       <ServicePhotoField value={photo} onChange={setPhoto} />
       <ServiceExtrasEditor value={extras} onChange={setExtras} />
