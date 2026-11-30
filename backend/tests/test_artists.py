@@ -143,6 +143,7 @@ async def test_service_crud(client):
         "pricing_unit": "package",
         "quantity_unit": None,
         "min_quantity": 1,
+        "duration_per_unit": False,
         "attributes": {},
         "description": None,
         "included_items": [],

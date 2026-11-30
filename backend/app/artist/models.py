@@ -141,6 +141,10 @@ class ArtistServiceItem(Base, TimestampMixin):
     pricing_unit: Mapped[str] = mapped_column(String(20), nullable=False, default="package", server_default="package")
     quantity_unit: Mapped[str | None] = mapped_column(String(10))  # app.artist.constants.QuantityUnit; per_unit only
     min_quantity: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
+    # per_unit only: the booked time is duration_minutes per unit (5 people take 5 x the time), not once.
+    duration_per_unit: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=sa.text("false")
+    )
     # The artist's answers to the subcategory's listing fields (app.catalog.fields), validated on write.
     attributes: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict, server_default=sa.text("'{}'"))
     status: Mapped[ArtistServiceStatus] = mapped_column(
@@ -171,6 +175,7 @@ class ArtistServiceItem(Base, TimestampMixin):
             "AND min_quantity >= 1)",
             name="quantity_matches_pricing",
         ),
+        sa.CheckConstraint("pricing_unit = 'per_unit' OR NOT duration_per_unit", name="duration_per_unit_needs_unit"),
         sa.Index(
             "ix_artist_service_item_name_trgm", "name", postgresql_using="gin", postgresql_ops={"name": "gin_trgm_ops"}
         ),
@@ -181,6 +186,10 @@ class ArtistServiceItem(Base, TimestampMixin):
         """Template rows follow the admin's current name; custom rows keep their own."""
         # ck_artist_service_item_name_or_template guarantees a name when there is no template.
         return self.template.name if self.template else (self.name or "")
+
+    def booked_minutes(self, quantity: int) -> int:
+        """The time `quantity` units take: the duration once per unit when it scales, else once."""
+        return self.duration_minutes * (quantity if self.duration_per_unit else 1)
 
 
 class ArtistServiceAddon(Base):

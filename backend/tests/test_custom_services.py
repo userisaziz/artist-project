@@ -128,6 +128,7 @@ async def test_admin_approves_and_rejects_custom_services(client, engine):
         "pricing_unit": "package",
         "quantity_unit": None,
         "min_quantity": 1,
+        "duration_per_unit": False,
         "description": None,
         "included_items": [],
         "addons": [],

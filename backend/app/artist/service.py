@@ -13,7 +13,7 @@ from typing import cast
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.artist.aadhaar import is_valid_aadhaar
-from app.artist.constants import PricingUnit, QuantityUnit
+from app.artist.constants import TIMED_UNITS, PricingUnit, QuantityUnit
 from app.artist.models import (
     ArtistKyc,
     ArtistProfile,
@@ -52,13 +52,14 @@ EDITABLE = {ArtistStatus.draft, ArtistStatus.rejected}
 # live, the same way a listed service's price changes without a new review.
 MENU_EDITABLE = EDITABLE | {ArtistStatus.approved}
 # Live once approved, no new review: the artist's own price and terms, and facts about a listed service.
-PRICING_FIELDS = {"pricing_unit", "quantity_unit", "min_quantity"}
+PRICING_FIELDS = {"pricing_unit", "quantity_unit", "min_quantity", "duration_per_unit"}
 APPROVED_SERVICE_FIELDS = {
     "price_paise",
     "duration_minutes",
     "pricing_unit",
     "quantity_unit",
     "min_quantity",
+    "duration_per_unit",
     "attributes",
 }
 DELETED_NAME = "Deleted artist"
@@ -302,14 +303,22 @@ class ArtistService:
 
     async def _set_pricing(self, item: ArtistServiceItem, changes: dict) -> None:
         """A whole-service price, or a price per unit: in the unit given, else the one kept, else the category's
-        (a piece when it names none), from a minimum quantity."""
+        (a piece when it names none), from a minimum quantity.
+
+        Per unit, the duration is per unit too when sent so; unsent, a service just turned per unit (or moved to
+        another unit) takes it per unit for people and hours, once for anything else. A package never scales."""
         pricing = changes.get("pricing_unit") or item.pricing_unit or PricingUnit.package
         if pricing == PricingUnit.package:
             item.pricing_unit, item.quantity_unit, item.min_quantity = PricingUnit.package, None, 1
+            item.duration_per_unit = False
             return
         unit = changes.get("quantity_unit") or item.quantity_unit
         if unit is None:
             unit = (await catalog_fields.rules_for(self.session, item.category_id)).default_unit or QuantityUnit.piece
+        if changes.get("duration_per_unit") is not None:
+            item.duration_per_unit = changes["duration_per_unit"]
+        elif item.pricing_unit != PricingUnit.per_unit or item.quantity_unit != unit:
+            item.duration_per_unit = unit in TIMED_UNITS
         item.pricing_unit, item.quantity_unit = PricingUnit.per_unit, unit
         if changes.get("min_quantity") is not None:
             item.min_quantity = changes["min_quantity"]

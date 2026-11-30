@@ -58,3 +58,6 @@ class QuantityUnit(StrEnum):
 
 
 MAX_QUANTITY = 1000  # units in one booking or enquiry
+# Units whose time adds up per unit (each person, each hour): a per-unit service in these takes its duration per
+# unit unless the artist says otherwise.
+TIMED_UNITS = frozenset({QuantityUnit.person, QuantityUnit.hour})

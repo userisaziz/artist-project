@@ -102,6 +102,7 @@ class ServiceIn(ServiceExtrasIn):
     pricing_unit: PricingUnit = PricingUnit.package
     quantity_unit: QuantityUnit | None = None  # per_unit: defaults to the category's unit
     min_quantity: int = Field(default=1, ge=1, le=MAX_QUANTITY)
+    duration_per_unit: bool | None = None  # per_unit: duration is per unit; unsent = on for person/hour units
     attributes: dict[str, Any] = Field(default_factory=dict)  # the subcategory's listing fields (app.catalog.fields)
 
 
@@ -112,6 +113,7 @@ class ServicePatch(ServiceExtrasIn):
     pricing_unit: PricingUnit | None = None
     quantity_unit: QuantityUnit | None = None
     min_quantity: int | None = Field(default=None, ge=1, le=MAX_QUANTITY)
+    duration_per_unit: bool | None = None  # per_unit: duration is per unit; always false for a package
     attributes: dict[str, Any] | None = None  # sent replaces all of them
 
 
@@ -126,6 +128,7 @@ class ServiceOut(APIModel):
     pricing_unit: PricingUnit
     quantity_unit: QuantityUnit | None
     min_quantity: int
+    duration_per_unit: bool  # booked time = duration_minutes x quantity when true
     attributes: dict[str, Any]  # answers to the subcategory's listing fields, by field key
     description: str | None = None
     included_items: list[str]
@@ -149,6 +152,7 @@ class CustomServiceIn(ServiceExtrasIn):
     pricing_unit: PricingUnit = PricingUnit.package
     quantity_unit: QuantityUnit | None = None
     min_quantity: int = Field(default=1, ge=1, le=MAX_QUANTITY)
+    duration_per_unit: bool | None = None  # per_unit: duration is per unit; unsent = on for person/hour units
 
     @model_validator(mode="after")
     def one_place(self) -> "CustomServiceIn":
@@ -166,6 +170,7 @@ class CustomServicePatch(ServiceExtrasIn):
     pricing_unit: PricingUnit | None = None
     quantity_unit: QuantityUnit | None = None
     min_quantity: int | None = Field(default=None, ge=1, le=MAX_QUANTITY)
+    duration_per_unit: bool | None = None  # per_unit: duration is per unit; always false for a package
 
 
 class PhotoIn(APIModel):
@@ -296,6 +301,7 @@ class AdminCustomServiceOut(APIModel):
     pricing_unit: PricingUnit
     quantity_unit: QuantityUnit | None
     min_quantity: int
+    duration_per_unit: bool  # booked time = duration_minutes x quantity when true
     description: str | None
     included_items: list[str]
     addons: list[AddonOut]
