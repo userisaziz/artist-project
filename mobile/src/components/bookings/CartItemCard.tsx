@@ -7,6 +7,7 @@ import { OrderSummary } from './OrderSummary';
 import { useTheme } from '../../core/theme/theme-provider';
 import { quantityLabel, quantityRange, removePick } from '../../utils/bookings/addons';
 import type { CartLine } from '../../utils/bookings/cart';
+import { serviceTimeLabel } from '../../utils/common/service-time';
 import type { BookableService, BookingAddonPick, CartItem } from '../../types/bookings/bookings';
 
 interface CartItemCardProps {
@@ -19,8 +20,8 @@ interface CartItemCardProps {
   renderAddonPicker: (addons: BookableService['addons'], picks: BookingAddonPick[], onChange: (picks: BookingAddonPick[]) => void) => ReactNode;
 }
 
-/** One service in the Review cart: its line and add-ons (removable), a quantity picker for a per-unit service,
- *  "Edit add-ons" and Remove. */
+/** One service in the Review cart: its line and add-ons (removable), how long it takes (per person and in all for
+ *  one timed per person), a quantity picker for a per-unit service, "Edit add-ons" and Remove. */
 export function CartItemCard({ line, removable, onChange, onRemove, renderAddonPicker }: CartItemCardProps) {
   const theme = useTheme();
   const [editing, setEditing] = useState(false);
@@ -43,6 +44,7 @@ export function CartItemCard({ line, removable, onChange, onRemove, renderAddonP
         }]}
         onRemove={hasAddons ? (id) => setPicks(removePick(item.addons, id)) : undefined}
       />
+      <AppText variant="caption" style={{ color: theme.colors.textMuted }}>{serviceTimeLabel(service, range.noun, item.quantity)}</AppText>
       {perUnit ? (
         <QuantityPicker value={Math.max(item.quantity, range.min)} min={range.min} max={range.max} noun={range.noun} onChange={(quantity) => onChange({ quantity })} />
       ) : null}

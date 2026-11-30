@@ -1,5 +1,6 @@
 import type { BookableService, BookingAddonPick, CartItem } from '../../types/bookings/bookings';
 import { addonLines, addonsTotal, decodeAddonPicks, encodeAddonPicks, parseQuantity, type AddonLine } from './addons';
+import { serviceMinutes } from '../common/service-time';
 
 export const MAX_BOOKING_ITEMS = 8; // backend app.booking.constants.MAX_BOOKING_ITEMS
 
@@ -61,6 +62,8 @@ export interface CartLine {
   addons: AddonLine[];
   /** service_paise + the add-on lines. */
   line_paise: number;
+  /** How long this service books the artist: its duration, × the quantity when it is timed per unit. */
+  minutes: number;
 }
 
 export function cartLines(items: CartItem[], services: BookableService[]): CartLine[] {
@@ -69,7 +72,7 @@ export function cartLines(items: CartItem[], services: BookableService[]): CartL
     if (!service) return [];
     const addons = addonLines(service.addons, item.addons);
     const servicePaise = service.price_paise * item.quantity;
-    return [{ item, service, service_paise: servicePaise, addons, line_paise: servicePaise + addonsTotal(addons) }];
+    return [{ item, service, service_paise: servicePaise, addons, line_paise: servicePaise + addonsTotal(addons), minutes: serviceMinutes(service, item.quantity) }];
   });
 }
 
@@ -78,9 +81,10 @@ export function cartSubtotal(lines: CartLine[]): number {
   return lines.reduce((sum, l) => sum + l.line_paise, 0);
 }
 
-/** How long the artist is booked for: the services back to back (quantity doesn't lengthen a service). */
+/** How long the artist is booked for: the services back to back, each at its own time (one timed per person takes
+ *  longer for more people). */
 export function cartDuration(lines: CartLine[]): number {
-  return lines.reduce((sum, l) => sum + l.service.duration_minutes, 0);
+  return lines.reduce((sum, l) => sum + l.minutes, 0);
 }
 
 export function cartAddonCount(lines: CartLine[]): number {

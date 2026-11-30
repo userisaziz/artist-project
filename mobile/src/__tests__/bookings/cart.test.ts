@@ -3,6 +3,7 @@ import {
   decodeCart, encodeCart, removeFromCart, updateCartItem,
 } from '../../utils/bookings/cart';
 import { quantityLabel } from '../../utils/bookings/addons';
+import { serviceTimeLabel } from '../../utils/common/service-time';
 import type { BookableService, CartItem } from '../../types/bookings/bookings';
 
 const service = (over: Partial<BookableService> = {}): BookableService => ({
@@ -78,9 +79,27 @@ describe('totals', () => {
     expect(cartTitle(lines)).toBe('Bridal Classic + Party makeup');
   });
 
-  it('adds up the durations; quantity doesn’t lengthen a service', () => {
+  it('adds up the durations; quantity doesn’t lengthen a service timed once', () => {
     expect(cartDuration(cartLines(cart, SERVICES))).toBe(240);
     expect(cartDuration(cartLines(updateCartItem(cart, 's2', { quantity: 9 }), SERVICES))).toBe(240);
+  });
+
+  it('times a service per unit as duration × quantity, and a package once whatever its flag says', () => {
+    const perPerson = [BRIDAL, { ...PARTY, duration_per_unit: true }];
+    const lines = cartLines(cart, perPerson);
+    expect(lines.map((l) => l.minutes)).toEqual([180, 3 * 60]);
+    expect(cartDuration(lines)).toBe(360);
+    expect(cartDuration(cartLines(updateCartItem(cart, 's2', { quantity: 5 }), perPerson))).toBe(180 + 300);
+    // The server never sends true for a package; if it did, a package still takes its duration once.
+    expect(cartLines([{ service_id: 's1', quantity: 1, addons: [] }], [{ ...BRIDAL, duration_per_unit: true }])[0].minutes).toBe(180);
+  });
+
+  it('describes a per-person time with the total for the quantity', () => {
+    const noun = (n: number) => (n === 1 ? 'person' : 'people');
+    const timed = { duration_minutes: 40, pricing_unit: 'per_unit', duration_per_unit: true };
+    expect(serviceTimeLabel(timed, noun, 5)).toBe('40 min per person · 3 hr 20 min for 5 people');
+    expect(serviceTimeLabel(timed, noun)).toBe('40 min per person');
+    expect(serviceTimeLabel({ ...timed, duration_per_unit: false }, noun, 5)).toBe('40 min');
   });
 
   it('labels a per-unit quantity only', () => {

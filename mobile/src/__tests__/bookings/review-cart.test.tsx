@@ -49,9 +49,10 @@ const artist = () => ({
 
 const send = jest.spyOn(transport, 'request');
 const bodies: unknown[] = [];
-/** service_id lists of every availability call; `fits` decides whether the chosen start is still open. */
+/** service_id lists of every availability call; `fits` decides (from them and the aligned quantities) whether the
+ *  chosen start is still open. */
 const checks: string[][] = [];
-let fits: (ids: string[]) => boolean = () => true;
+let fits: (ids: string[], quantities: string[]) => boolean = () => true;
 let client: QueryClient;
 const wrap = (ui: ReactElement) => render(<QueryClientProvider client={client}><ThemeProvider>{ui}</ThemeProvider></QueryClientProvider>);
 const fillAddress = () => fireEvent.changeText(screen.getByPlaceholderText('House, street and area'), '12 MG Road, Bangalore');
@@ -73,7 +74,7 @@ beforeEach(() => {
     if (path === '/artists/a1/availability') {
       const ids = all.service_id ?? [];
       checks.push(ids);
-      return { status: 200, json: { date: query.date, slots: [{ start_at: START, available: fits(ids) }] } };
+      return { status: 200, json: { date: query.date, slots: [{ start_at: START, available: fits(ids, all.quantity ?? []) }] } };
     }
     if (req.method === 'POST' && path === '/bookings') { bodies.push(req.body); return { status: 201, json: { id: 'b1' } }; }
     if (path === '/users/me/addresses') return { status: 200, json: [] };
@@ -140,6 +141,23 @@ describe('one service, entered from Service detail', () => {
     await fireEvent.changeText(screen.getByLabelText("Bride's name"), 'Sara');
     await fireEvent.press(screen.getByRole('button', { name: 'Request booking' }));
     await waitFor(() => expect(bodies[0]).toMatchObject({ items: [{ service_id: 's1', quantity: 4, answers: { bride_name: 'Sara' } }] }));
+  });
+
+  it('times a per-person service by the quantity and re-checks the start when more people are added', async () => {
+    services = [{ ...bridal, pricing_unit: 'per_unit', quantity_unit: 'person', min_quantity: 1, duration_minutes: 40, duration_per_unit: true, addons: [] }];
+    fits = (_ids, quantities) => Number(quantities[0]) < 5;
+    mockParams = { artistId: 'a1', serviceId: 's1', startAt: START, addons: '', qty: '4' };
+    await wrap(<ReviewAndPay />);
+    const summary = await screen.findByLabelText('Your booking');
+    expect(within(summary).getByText('40 min per person · 2 hr 40 min for 4 people')).toBeTruthy();
+    expect(within(summary).getByText('2 hr 40 min')).toBeTruthy(); // Total time
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Request booking' })).toBeEnabled());
+
+    await fireEvent.press(screen.getByRole('button', { name: 'More people' }));
+    expect(within(summary).getByText('40 min per person · 3 hr 20 min for 5 people')).toBeTruthy();
+    expect(await screen.findByText(/no longer fits/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Request booking' })).toBeDisabled();
+    expect(screen.getByText(/ · 3 hr 20 min$/)).toBeTruthy(); // the booking's new length up top
   });
 
   it('explains a service that can’t be booked any more', async () => {

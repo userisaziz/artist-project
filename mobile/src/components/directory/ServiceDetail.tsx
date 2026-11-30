@@ -11,6 +11,8 @@ import { VerifiedBadge } from './VerifiedBadge';
 import { useTheme } from '../../core/theme/theme-provider';
 import { useArtistPublic } from '../../hooks/directory/directory';
 import { formatDuration, formatPrice } from '../../utils/common/format';
+import { timedPerUnit } from '../../utils/common/service-time';
+import { serviceTimeText } from '../../utils/directory/storefront';
 import { ratingShort } from '../../utils/reviews/format';
 import { addonCountLabel, addonLines, addonsTotal } from '../../utils/bookings/addons';
 import type { BookingAddonPick } from '../../types/bookings/bookings';
@@ -73,6 +75,7 @@ export function ServiceDetail({ artistId, serviceId, onCheckAvailability, onRequ
   const base = service.price_paise * quantity;
   const estimate = base + extrasPaise;
   const extras = addonCountLabel(lines.length);
+  const perEach = timedPerUnit(service);
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
@@ -94,7 +97,7 @@ export function ServiceDetail({ artistId, serviceId, onCheckAvailability, onRequ
               <AppText variant="subtitle" style={{ color: theme.colors.textPrimary }}>{formatPrice(service.price_paise)}</AppText>
             </View>
             <View style={{ flex: 1, borderRadius: theme.radii.card, borderWidth: 1, borderColor: theme.colors.separator, padding: 12 }}>
-              <AppText variant="caption" style={{ color: theme.colors.textMuted }}>Duration</AppText>
+              <AppText variant="caption" style={{ color: theme.colors.textMuted }}>{`Duration${perEach ? ` · per ${each}` : ''}`}</AppText>
               <AppText variant="subtitle" style={{ color: theme.colors.textPrimary }}>{formatDuration(service.duration_minutes)}</AppText>
             </View>
           </View>
@@ -109,6 +112,7 @@ export function ServiceDetail({ artistId, serviceId, onCheckAvailability, onRequ
             <View style={{ marginTop: theme.spacing[2], gap: theme.spacing[2] }}>
               <AppText variant="subtitle" style={{ color: theme.colors.textPrimary }}>{`How many ${unitWord(service.quantity_unit, 2)}?`}</AppText>
               <QuantityPicker value={quantity} min={service.min_quantity} max={MAX_QUANTITY} noun={(n) => unitWord(service.quantity_unit, n)} onChange={setPicked} />
+              {perEach ? <AppText variant="caption" style={{ color: theme.colors.textSecondary }}>{serviceTimeText(service, quantity)}</AppText> : null}
               {service.min_quantity > 1 ? (
                 <AppText variant="caption" style={{ color: theme.colors.textMuted }}>{`Minimum ${countLabel(service.min_quantity, service.quantity_unit)}.`}</AppText>
               ) : null}

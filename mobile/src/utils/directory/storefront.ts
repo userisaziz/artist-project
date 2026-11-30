@@ -1,5 +1,6 @@
 import { unitWord } from '../catalog/units';
 import type { PublicService } from '../../types/directory/directory';
+import { serviceTimeLabel } from '../common/service-time';
 
 const MINUTES_PER_HOUR = 60;
 
@@ -38,6 +39,12 @@ export function servicePriceLabel(
 ): string {
   const each = s.pricing_unit === 'per_unit' ? ` / ${unitWord(s.quantity_unit, 1)}` : '';
   return s.fulfilment === 'made_to_order' ? `From ${format(s.price_paise)}${each}` : `${format(s.price_paise)}${each}`;
+}
+
+/** How long it takes as a package row and Service detail show it: "40 min per person" for one timed per unit (with the
+ *  total for `quantity` when more than one), else "3 hr". */
+export function serviceTimeText(s: Pick<PublicService, 'duration_minutes' | 'pricing_unit' | 'quantity_unit' | 'duration_per_unit'>, quantity = 1): string {
+  return serviceTimeLabel(s, (n) => unitWord(s.quantity_unit, n), quantity);
 }
 
 const SUGGESTIONS = 3;

@@ -1,4 +1,4 @@
-import { formatReplyTime, mostBookedId, packageCountLabel, servicePriceLabel, splitName, suggestServices } from '../../utils/directory/storefront';
+import { formatReplyTime, mostBookedId, packageCountLabel, servicePriceLabel, serviceTimeText, splitName, suggestServices } from '../../utils/directory/storefront';
 import { countLabel } from '../../utils/catalog/units';
 import type { PublicService } from '../../types/directory/directory';
 
@@ -39,6 +39,14 @@ describe('units and suggestions', () => {
     expect(servicePriceLabel(svc({ price_paise: 450000 }), fmt)).toBe('₹4500');
     expect(countLabel(1, 'person')).toBe('1 person');
     expect(countLabel(30, 'box')).toBe('30 boxes');
+  });
+
+  it('states a per-unit time per unit, and a plain duration otherwise', () => {
+    const party = svc({ duration_minutes: 40, pricing_unit: 'per_unit', quantity_unit: 'person', duration_per_unit: true });
+    expect(serviceTimeText(party)).toBe('40 min per person');
+    expect(serviceTimeText(party, 3)).toBe('40 min per person · 2 hr for 3 people');
+    expect(serviceTimeText({ ...party, duration_per_unit: false }, 3)).toBe('40 min');
+    expect(serviceTimeText(svc({ duration_minutes: 180 }))).toBe('3 hr');
   });
 
   it('suggests the closest of the artist’s other services first, at most three', () => {

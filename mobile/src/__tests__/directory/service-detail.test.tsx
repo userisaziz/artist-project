@@ -113,6 +113,19 @@ it('prices a per-unit service by the quantity picked, from its minimum, and show
   expect(onCheck).toHaveBeenCalledWith(expect.objectContaining({ id: 's1' }), [], 4);
 });
 
+it('shows a per-person time and what it comes to for the people picked', async () => {
+  send.mockResolvedValue({ status: 200, json: withRules({
+    pricing_unit: 'per_unit', quantity_unit: 'person', min_quantity: 1, price_paise: 150000, duration_minutes: 40, duration_per_unit: true,
+  }) });
+  await wrap(<ServiceDetail artistId="a1" serviceId="s1" onCheckAvailability={jest.fn()} onRequestQuote={jest.fn()} />);
+
+  expect(await screen.findByText('Duration · per person')).toBeTruthy();
+  expect(screen.getByText('40 min')).toBeTruthy();
+  expect(screen.getByText('40 min per person')).toBeTruthy();
+  await fireEvent.changeText(screen.getByLabelText('How many people'), '5');
+  expect(screen.getByText('40 min per person · 3 hr 20 min for 5 people')).toBeTruthy();
+});
+
 it('asks for a quote instead of booking a made-to-order service', async () => {
   send.mockResolvedValue({ status: 200, json: withRules({ fulfilment: 'made_to_order' }) });
   const onQuote = jest.fn();

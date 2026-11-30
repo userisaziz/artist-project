@@ -106,6 +106,18 @@ it('finds slots that fit every service in the cart and shows them with the total
   expect(calls.every((q) => q.all.service_id?.join(',') === 's1,s2')).toBe(true);
 });
 
+it('times a per-person service by its quantity and asks for slots with the quantities in step with the services', async () => {
+  mockParams = { artistId: 'a1', items: 's1~1~;s2~5~' };
+  const party = service({ id: 's2', name: 'Party makeup', price_paise: 150000, duration_minutes: 40, pricing_unit: 'per_unit', quantity_unit: 'person', min_quantity: 1, duration_per_unit: true });
+  serve({ status: 200, json: artist([service(), party]) });
+  await wrap(<DateTimeScreen />);
+
+  expect(await screen.findByText('Bridal Classic + Party makeup · 6 hr 20 min with Ayesha Mehendi Art')).toBeTruthy(); // 180 + 5 × 40
+  const calls = send.mock.calls.map(([r]) => parseQuery(r.path)).filter((q) => q.path === '/artists/a1/availability');
+  expect(calls.length).toBeGreaterThan(0);
+  expect(calls.every((q) => q.all.service_id?.join(',') === 's1,s2' && q.all.quantity?.join(',') === '1,5')).toBe(true);
+});
+
 it('drops a made-to-order service from the cart but keeps the rest', async () => {
   mockParams = { artistId: 'a1', items: 's1~1~;s9~1~' };
   serve({ status: 200, json: artist([service(), service({ id: 's9', name: 'Cake', fulfilment: 'made_to_order' })]) });

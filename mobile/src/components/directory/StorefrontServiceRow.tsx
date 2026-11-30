@@ -4,9 +4,9 @@ import { AppText } from '../common/AppText';
 import { Icon } from '../common/Icon';
 import { Photo } from '../common/Photo';
 import { useTheme } from '../../core/theme/theme-provider';
-import { formatDuration, formatPrice } from '../../utils/common/format';
+import { formatPrice } from '../../utils/common/format';
 import type { PublicService } from '../../types/directory/directory';
-import { servicePriceLabel } from '../../utils/directory/storefront';
+import { servicePriceLabel, serviceTimeText } from '../../utils/directory/storefront';
 
 interface StorefrontServiceRowProps {
   service: PublicService;
@@ -17,10 +17,10 @@ interface StorefrontServiceRowProps {
 
 const THUMB = 76;
 
-/** "Subcategory · 3 hr": what kind of package and how long it takes. */
+/** "Subcategory · 3 hr" (or "· 40 min per person"): what kind of package and how long it takes. */
 export function serviceMeta(service: PublicService): string {
   const kind = service.subcategory?.name ?? service.category?.name;
-  return [kind, formatDuration(service.duration_minutes)].filter(Boolean).join(' · ');
+  return [kind, serviceTimeText(service)].filter(Boolean).join(' · ');
 }
 
 /** "+2 add-ons available", so the extras are known before the package is opened. */
