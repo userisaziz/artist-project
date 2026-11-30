@@ -28,7 +28,7 @@ it('saves a new price and duration at once, with no review', async () => {
   await fireEvent.changeText(screen.getByLabelText('Duration (minutes)'), '150');
   await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
 
-  await waitFor(() => expect(onSubmit).toHaveBeenCalledWith({ price_paise: 600000, duration_minutes: 150, pricing_unit: 'package', quantity_unit: null, min_quantity: 1 }));
+  await waitFor(() => expect(onSubmit).toHaveBeenCalledWith({ price_paise: 600000, duration_minutes: 150, pricing_unit: 'package', quantity_unit: null, min_quantity: 1, duration_per_unit: false }));
   expect(onClose).toHaveBeenCalled();
 });
 
@@ -70,6 +70,26 @@ it('switches to per-unit pricing with a unit and minimum, and states the subcate
     pricing_unit: 'per_unit',
     quantity_unit: 'person',
     min_quantity: 2,
+    duration_per_unit: true, // the default for a person
     attributes: { edited_photos: 300, album: 'Premium' },
   })));
+});
+
+it('loads a per-unit service’s own timing, and sends the toggle as set', async () => {
+  const onSubmit = jest.fn(async () => {});
+  const service = { ...templateServiceFixture, pricing_unit: 'per_unit' as const, quantity_unit: 'hour' as const, duration_per_unit: false };
+  await render(
+    <SafeAreaProvider initialMetrics={METRICS}>
+      <ThemeProvider><ServicePriceSheet service={service} fields={[]} categoryUnit={null} onClose={jest.fn()} onSubmit={onSubmit} /></ThemeProvider>
+    </SafeAreaProvider>,
+  );
+  const toggle = screen.getByRole('switch', { name: 'Takes this long for each hour' });
+  expect(toggle.props.value).toBe(false);
+  expect(screen.getByText('The duration stays the same however many hours.')).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(onSubmit).toHaveBeenLastCalledWith(expect.objectContaining({ quantity_unit: 'hour', duration_per_unit: false })));
+
+  await fireEvent(toggle, 'valueChange', true);
+  await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(onSubmit).toHaveBeenLastCalledWith(expect.objectContaining({ quantity_unit: 'hour', duration_per_unit: true })));
 });

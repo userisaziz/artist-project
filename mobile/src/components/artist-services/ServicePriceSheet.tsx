@@ -32,7 +32,7 @@ interface ServicePriceSheetProps {
 export function ServicePriceSheet({ service, fields, categoryUnit, onClose, onSubmit }: ServicePriceSheetProps) {
   const theme = useTheme();
   const [error, setError] = useState<string | null>(null);
-  const [pricing, setPricing] = useState<UnitPricingDraft>(() => pricingDraftFrom(service.pricing_unit, service.quantity_unit, service.min_quantity, categoryUnit));
+  const [pricing, setPricing] = useState<UnitPricingDraft>(() => pricingDraftFrom(service.pricing_unit, service.quantity_unit, service.min_quantity, categoryUnit, service.duration_per_unit));
   const [details, setDetails] = useState<FieldValues>(() => valuesFor(fields, service.attributes));
   const { control, handleSubmit, formState } = useForm<PricingDraft, unknown, ServicePricePatch>({
     resolver: zodResolver(pricingDraftSchema),
