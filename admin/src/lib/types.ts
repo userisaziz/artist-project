@@ -113,6 +113,8 @@ export interface Service {
   pricing_unit: PricingUnit
   quantity_unit: QuantityUnit | null
   min_quantity: number
+  /** per_unit: the duration is for each unit (booked time = duration × quantity). Always false for a package. */
+  duration_per_unit: boolean
   description: string | null
   status: ServiceStatus
   rejection_reason: string | null
@@ -191,6 +193,8 @@ export interface CustomServiceItem {
   pricing_unit?: 'package' | 'per_unit'
   quantity_unit?: QuantityUnit | null
   min_quantity?: number
+  /** per_unit: the duration is for each unit (booked time = duration × quantity). */
+  duration_per_unit?: boolean
   status: ServiceStatus
   rejection_reason: string | null
   created_at: string

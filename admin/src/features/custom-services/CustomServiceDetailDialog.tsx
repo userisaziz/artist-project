@@ -4,7 +4,7 @@ import { Check, X } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { dateTime, duration, rupees } from '@/lib/format'
+import { dateTime, rupees, serviceDuration } from '@/lib/format'
 import { artistPath } from '@/lib/paths'
 import type { CustomServiceItem, ServiceStatus } from '@/lib/types'
 import { priceLabel } from './utils'
@@ -48,7 +48,7 @@ function CustomServiceDetail({ item, pending, onApprove, onReject }: CustomServi
     ['Artist', <Link key="artist" to={artistPath(item.artist_id)} className="text-primary hover:text-primary-hover">{item.business_name}</Link>],
     ['Category', item.category ? `${item.category.name} › ${item.subcategory.name}` : item.subcategory.name],
     ['Price', priceLabel(item)],
-    ['Duration', duration(item.duration_minutes)],
+    ['Duration', serviceDuration(item)],
     ['Submitted', dateTime(item.created_at)],
     ['Status', <Badge key="status" variant={STATUS[item.status].tone}>{STATUS[item.status].label}</Badge>],
   ]

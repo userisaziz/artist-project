@@ -22,7 +22,7 @@ export const KYC: AdminKyc = {
 }
 
 /** A service priced as one package (the default); per-unit services override these three. */
-export const PACKAGE = { pricing_unit: 'package', quantity_unit: null, min_quantity: 1 } as const
+export const PACKAGE = { pricing_unit: 'package', quantity_unit: null, min_quantity: 1, duration_per_unit: false } as const
 
 export function artist(overrides: Partial<ArtistDetail> = {}): ArtistDetail {
   return {
@@ -49,7 +49,7 @@ export const category = (overrides: Partial<AdminCategory> & Pick<AdminCategory,
 export function customService(overrides: Partial<CustomServiceItem> = {}): CustomServiceItem {
   return {
     id: 'cs-1', artist_id: 'a-1', business_name: 'Ayesha Mehendi Art', category: { id: 1, name: 'Mehendi' }, subcategory: { id: 2, name: 'Bridal' },
-    name: 'Glitter mehendi', price_paise: 150000, duration_minutes: 60, description: 'Gold glitter accents', included_items: [], addons: [], status: 'pending',
+    name: 'Glitter mehendi', price_paise: 150000, duration_minutes: 60, description: 'Gold glitter accents', included_items: [], addons: [], ...PACKAGE, status: 'pending',
     rejection_reason: null, created_at: '2026-10-12T09:00:00Z', ...overrides,
   }
 }

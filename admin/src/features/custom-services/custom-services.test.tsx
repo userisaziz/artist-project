@@ -57,17 +57,19 @@ it('rejecting a custom service needs a reason', async () => {
 it('opens a custom service in full, with per-unit pricing, and approves it from there', async () => {
   const long = 'Gold glitter accents on both hands. '.repeat(6).trim()
   db.customServices = [customService({
-    description: long, pricing_unit: 'per_unit', quantity_unit: 'piece', min_quantity: 10, included_items: ['Glitter cone', 'Aftercare oil'],
+    description: long, pricing_unit: 'per_unit', quantity_unit: 'piece', min_quantity: 10, duration_per_unit: true, included_items: ['Glitter cone', 'Aftercare oil'],
     addons: [{ id: 'ad-1', name: 'Feet', price_paise: 50000, per_person: true }],
   })]
   const user = userEvent.setup()
   renderSignedIn('/custom-services')
   expect(await screen.findByText('₹1,500 per piece, min 10')).toBeInTheDocument() // the row's price
+  expect(screen.getByText('1 hr per piece')).toBeInTheDocument() // the row's time, for each piece
   await user.click(screen.getByRole('button', { name: 'View details for Glitter mehendi' }))
 
   const dialog = await screen.findByRole('dialog', { name: 'Glitter mehendi' })
   expect(within(dialog).getByRole('region', { name: 'Description' })).toHaveTextContent(long)
   expect(within(dialog).getByLabelText('Service details')).toHaveTextContent('₹1,500 per piece, min 10')
+  expect(within(dialog).getByLabelText('Service details')).toHaveTextContent('1 hr per piece')
   expect(within(dialog).getByText('Aftercare oil')).toBeInTheDocument()
   expect(within(dialog).getByText('+₹500 / person')).toBeInTheDocument()
 

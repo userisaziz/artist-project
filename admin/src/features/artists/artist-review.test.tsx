@@ -153,6 +153,30 @@ it('the review page shows Category › Subcategory and marks custom and pending 
   expect(within(row('Old custom')).getByText('Mehendi')).toBeInTheDocument() // older rows point at the top-level category
 })
 
+it('the services list times a per-person service per person, and the rest by their duration', async () => {
+  db.artist = artist({
+    services: [
+      { id: 's-1', category_id: 1, subcategory_id: 1, template_id: 100, name: 'Bridal Classic', price_paise: 550000, duration_minutes: 180, ...PACKAGE, description: null, status: 'approved', rejection_reason: null },
+      {
+        id: 's-2', category_id: 1, subcategory_id: 1, template_id: 101, name: 'Party makeup', price_paise: 150000, duration_minutes: 40,
+        pricing_unit: 'per_unit', quantity_unit: 'person', min_quantity: 1, duration_per_unit: true, description: null, status: 'approved', rejection_reason: null,
+      },
+      {
+        id: 's-3', category_id: 1, subcategory_id: 1, template_id: 102, name: 'Return gifts', price_paise: 30000, duration_minutes: 90,
+        pricing_unit: 'per_unit', quantity_unit: 'box', min_quantity: 25, duration_per_unit: false, description: null, status: 'approved', rejection_reason: null,
+      },
+    ],
+  })
+  const user = userEvent.setup()
+  renderSignedIn('/artists/a-1')
+  const row = (name: string) => screen.getByText(name).closest('tr') as HTMLElement
+  await user.click(await screen.findByRole('tab', { name: 'Services (3)' }))
+  await screen.findByText('Party makeup')
+  expect(within(row('Party makeup')).getByText('40 min per person')).toBeInTheDocument()
+  expect(within(row('Return gifts')).getByText('1 hr 30 min')).toBeInTheDocument() // made in one go, whatever the count
+  expect(within(row('Bridal Classic')).getByText('3 hr')).toBeInTheDocument()
+})
+
 const checklist = () => screen.getByRole('region', { name: 'KYC checklist' })
 const requiredItem = (label: string) => within(within(checklist()).getByRole('list', { name: 'Required' })).getByText(label).closest('li') as HTMLElement
 

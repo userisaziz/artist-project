@@ -45,6 +45,14 @@ const UNIT_PLURAL: Record<QuantityUnit, string> = { person: 'people', piece: 'pi
 export const quantityOf = (quantity: number, unit: QuantityUnit | null) =>
   unit ? `${quantity} ${quantity === 1 ? UNIT_NAME[unit] : UNIT_PLURAL[unit]}` : String(quantity)
 
+/** A service's duration as timed: "40 min per person" when a per-unit service takes it for each unit, else "3 hr". */
+export function serviceDuration(
+  s: Pick<Service, 'duration_minutes'> & Partial<Pick<Service, 'pricing_unit' | 'quantity_unit' | 'duration_per_unit'>>,
+): string {
+  if (s.pricing_unit !== 'per_unit' || !s.duration_per_unit) return duration(s.duration_minutes)
+  return `${duration(s.duration_minutes)} per ${s.quantity_unit ? UNIT_NAME[s.quantity_unit] : 'unit'}`
+}
+
 /** A service's price as priced: "₹5,500" for a package, "₹500 / piece · min 10" per unit (the minimum only above 1). */
 export function servicePrice(s: Pick<Service, 'price_paise' | 'pricing_unit' | 'quantity_unit' | 'min_quantity'>): string {
   if (s.pricing_unit !== 'per_unit') return rupees(s.price_paise)

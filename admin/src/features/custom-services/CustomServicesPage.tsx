@@ -17,7 +17,7 @@ import { PanelToolbar } from '@/components/console/panel-toolbar'
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import { RejectReasonDialog } from '@/components/RejectReasonDialog'
 import { toastError } from '@/lib/notify'
-import { dateTime, duration } from '@/lib/format'
+import { dateTime, serviceDuration } from '@/lib/format'
 import { CustomServiceDetailDialog } from './CustomServiceDetailDialog'
 import type { CustomServiceItem, ReviewStatus } from '@/lib/types'
 import { useCustomServiceQueue, useDecideCustomService } from './queries'
@@ -80,7 +80,7 @@ export function CustomServicesPage() {
               {s.rejection_reason && <div className="text-[11.5px] text-destructive">Sent back: {s.rejection_reason}</div>}
             </div>
             <span className="tabular-nums">{priceLabel(s)}</span>
-            <span>{duration(s.duration_minutes)}</span>
+            <span>{serviceDuration(s)}</span>
             <span className="text-muted-foreground"><CellLabel>Submitted</CellLabel>{dateTime(s.created_at)}</span>
             {pending && (
               <div className="flex justify-end gap-2">
