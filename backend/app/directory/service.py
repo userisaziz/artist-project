@@ -172,7 +172,7 @@ class DirectoryService:
         services = _bookable(profile.services)
         if not services:
             return False
-        shortest = min(s.duration_minutes for s in services)
+        shortest = min(s.booked_minutes(s.min_quantity) for s in services)
         grid = await booking_availability.day_slots(self.session, profile.id, day, shortest, self.clock.now())
         return any(slot["available"] for slot in grid["slots"])
 
@@ -228,6 +228,7 @@ class DirectoryService:
                     "pricing_unit": s.pricing_unit,
                     "quantity_unit": s.quantity_unit,
                     "min_quantity": s.min_quantity,
+                    "duration_per_unit": s.duration_per_unit,
                     **self._rules_fields(s, refs),
                 }
                 for s in services
@@ -271,7 +272,7 @@ class DirectoryService:
         the same grid day_slots would answer with, computed from the row's calendar instead of the database."""
         if not services:
             return None
-        shortest = min(s.duration_minutes for s in services)
+        shortest = min(s.booked_minutes(s.min_quantity) for s in services)
         saved = artist_schedule.group_by_weekday(hour_rows or [])
         off = {date.fromisoformat(day) for day in days_off or []}
         held = [(datetime.fromisoformat(start), datetime.fromisoformat(end)) for start, end in busy or []]
@@ -292,12 +293,14 @@ class DirectoryService:
             return None
         return round(median)
 
-    async def availability(self, profile: ArtistProfile, day: date, service_ids: list[uuid.UUID]) -> dict:
-        """Slots long enough for all these services back to back, as one booking of them would take."""
-        if len(set(service_ids)) != len(service_ids):
+    async def availability(self, profile: ArtistProfile, day: date, services: list[tuple[uuid.UUID, int]]) -> dict:
+        """Slots long enough for all these services back to back, in these quantities, as one booking of them
+        would take."""
+        ids = [i for i, _ in services]
+        if len(set(ids)) != len(ids):
             raise ValidationError("Pick each service once")
         bookable = {s.id: s for s in _bookable(profile.services)}
-        if any(i not in bookable for i in service_ids):
+        if any(i not in bookable for i in ids):
             raise NotFoundError("Service not found")
-        duration = sum(bookable[i].duration_minutes for i in service_ids)
+        duration = sum(bookable[i].booked_minutes(quantity) for i, quantity in services)
         return await booking_availability.day_slots(self.session, profile.id, day, duration, self.clock.now())

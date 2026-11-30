@@ -4,7 +4,9 @@ from datetime import date
 from fastapi import Depends, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.artist.constants import MAX_QUANTITY
 from app.artist.models import ArtistProfile
+from app.booking.constants import MAX_BOOKING_ITEMS
 from app.core.database import get_db
 from app.core.exceptions import NotFoundError, ValidationError
 from app.core.rate_limit import Limit, limit_by_ip_in_memory
@@ -33,6 +35,22 @@ async def valid_artist_id(
     if profile is None:
         raise NotFoundError("Artist not found")
     return profile
+
+
+def booked_services(
+    service_id: list[uuid.UUID] = Query(..., min_length=1, max_length=MAX_BOOKING_ITEMS),
+    quantity: list[int] | None = Query(
+        None, max_length=MAX_BOOKING_ITEMS, description="Units of each service, by position; omitted = 1 each"
+    ),
+) -> list[tuple[uuid.UUID, int]]:
+    """The services asked about, each with its quantity: `quantity[i]` goes with `service_id[i]`."""
+    if quantity is None:
+        return [(s, 1) for s in service_id]
+    if len(quantity) != len(service_id):
+        raise ValidationError("Send one quantity per service")
+    if any(not 1 <= q <= MAX_QUANTITY for q in quantity):
+        raise ValidationError(f"Each quantity must be 1 to {MAX_QUANTITY}")
+    return list(zip(service_id, quantity, strict=True))
 
 
 def search_filters(

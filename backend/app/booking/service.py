@@ -431,7 +431,7 @@ class BookingService:
         return NewBookingItem(
             service_id=service.id,
             service_name=service.display_name,
-            duration_minutes=service.duration_minutes,
+            duration_minutes=service.booked_minutes(data.quantity),
             unit_price_paise=service.price_paise,
             quantity=data.quantity,
             quantity_unit=service.quantity_unit,

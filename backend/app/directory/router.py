@@ -4,8 +4,13 @@ from datetime import date
 from fastapi import APIRouter, Depends, Query
 
 from app.artist.models import ArtistProfile
-from app.booking.constants import MAX_BOOKING_ITEMS
-from app.directory.dependencies import get_directory_service, limit_public_reads, search_filters, valid_artist_id
+from app.directory.dependencies import (
+    booked_services,
+    get_directory_service,
+    limit_public_reads,
+    search_filters,
+    valid_artist_id,
+)
 from app.directory.schemas import ArtistCardPage, ArtistPublic, AvailabilityOut
 from app.directory.service import DirectoryService
 from app.directory.utils import SearchFilters
@@ -50,16 +55,20 @@ async def get_artist(artist_id: uuid.UUID, directory: DirectoryService = Depends
     "/{artist_id}/availability",
     response_model=AvailabilityOut,
     summary="Bookable slots for one day",
-    description="Repeat `service_id` for a booking of several services: each slot fits all of them back to back.",
+    description=(
+        "Repeat `service_id` for a booking of several services: each slot fits all of them back to back. "
+        "Repeat `quantity` alongside (one per service, by position; omitted = 1 each): a service whose "
+        "`duration_per_unit` is true takes its duration once per unit."
+    ),
     status_code=200,
 )
 async def get_availability(
-    service_id: list[uuid.UUID] = Query(..., min_length=1, max_length=MAX_BOOKING_ITEMS),
+    services: list[tuple[uuid.UUID, int]] = Depends(booked_services),
     artist: ArtistProfile = Depends(valid_artist_id),
     date: date = Query(..., description="An IST calendar date, YYYY-MM-DD"),
     directory: DirectoryService = Depends(get_directory_service),
 ) -> dict:
-    return await directory.availability(artist, date, service_id)
+    return await directory.availability(artist, date, services)
 
 
 @router.get(

@@ -54,6 +54,7 @@ class PublicService(APIModel):
     pricing_unit: PricingUnit  # per_unit: price_paise is per quantity_unit
     quantity_unit: QuantityUnit | None  # per_unit only: person, piece, box…
     min_quantity: int  # the fewest units bookable
+    duration_per_unit: bool  # per_unit only: duration_minutes is per unit, so a booking takes it x quantity
     fulfilment: Fulfilment  # made_to_order: customers ask for a quote instead of booking a slot
     details: list[FieldAnswer]  # the artist's answers to the listing fields, labelled, in the schema's order
     booking_fields: list[FieldDef]  # what the customer answers when booking or asking for a quote
