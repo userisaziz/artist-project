@@ -41,7 +41,7 @@ afterAll(() => send.mockRestore());
 it('shows the service with its price, duration and artist, and opens Date & time', async () => {
   send.mockResolvedValue({ status: 200, json: artist });
   const onCheck = jest.fn();
-  await wrap(<ServiceDetail artistId="a1" serviceId="s1" onCheckAvailability={onCheck} onRequestQuote={jest.fn()} />);
+  await wrap(<ServiceDetail artistId="a1" serviceId="s1" onCheckAvailability={onCheck} onRequestQuote={jest.fn()} onMessageArtist={jest.fn()} messaging={false} />);
 
   expect(await screen.findByRole('header', { name: 'Bridal Mehendi' })).toBeTruthy();
   expect(screen.getByText('Mehendi · Bridal')).toBeTruthy();
@@ -57,7 +57,7 @@ it('shows the service with its price, duration and artist, and opens Date & time
 it('lists what is included, and prices the add-ons the customer picks', async () => {
   send.mockResolvedValue({ status: 200, json: artist });
   const onCheck = jest.fn();
-  await wrap(<ServiceDetail artistId="a1" serviceId="s1" onCheckAvailability={onCheck} onRequestQuote={jest.fn()} />);
+  await wrap(<ServiceDetail artistId="a1" serviceId="s1" onCheckAvailability={onCheck} onRequestQuote={jest.fn()} onMessageArtist={jest.fn()} messaging={false} />);
 
   expect(await screen.findByText('Bridal hands')).toBeTruthy();
   expect(screen.getByText('Bridal feet')).toBeTruthy();
@@ -78,14 +78,14 @@ it('lists what is included, and prices the add-ons the customer picks', async ()
 
 it('says so when the service is no longer offered', async () => {
   send.mockResolvedValue({ status: 200, json: { ...artist, services: [] } });
-  await wrap(<ServiceDetail artistId="a1" serviceId="s1" onCheckAvailability={jest.fn()} onRequestQuote={jest.fn()} />);
+  await wrap(<ServiceDetail artistId="a1" serviceId="s1" onCheckAvailability={jest.fn()} onRequestQuote={jest.fn()} onMessageArtist={jest.fn()} messaging={false} />);
 
   expect(await screen.findByText('This service is no longer offered.')).toBeTruthy();
 });
 
 it('shows an error with a retry when the artist can’t load', async () => {
   send.mockResolvedValue({ status: 503, json: { code: 'service_unavailable', message: 'Service temporarily unavailable. Please try again.' } });
-  await wrap(<ServiceDetail artistId="a1" serviceId="s1" onCheckAvailability={jest.fn()} onRequestQuote={jest.fn()} />);
+  await wrap(<ServiceDetail artistId="a1" serviceId="s1" onCheckAvailability={jest.fn()} onRequestQuote={jest.fn()} onMessageArtist={jest.fn()} messaging={false} />);
 
   expect(await screen.findByText('Service temporarily unavailable. Please try again.')).toBeTruthy();
 });
@@ -98,7 +98,7 @@ it('prices a per-unit service by the quantity picked, from its minimum, and show
     details: [{ key: 'cones', label: 'Cones used', value: 6, unit: 'cones' }],
   }) });
   const onCheck = jest.fn();
-  await wrap(<ServiceDetail artistId="a1" serviceId="s1" onCheckAvailability={onCheck} onRequestQuote={jest.fn()} />);
+  await wrap(<ServiceDetail artistId="a1" serviceId="s1" onCheckAvailability={onCheck} onRequestQuote={jest.fn()} onMessageArtist={jest.fn()} messaging={false} />);
 
   expect(await screen.findByText('Price · per piece')).toBeTruthy();
   expect(screen.getByText('6 cones')).toBeTruthy();
@@ -117,7 +117,7 @@ it('shows a per-person time and what it comes to for the people picked', async (
   send.mockResolvedValue({ status: 200, json: withRules({
     pricing_unit: 'per_unit', quantity_unit: 'person', min_quantity: 1, price_paise: 150000, duration_minutes: 40, duration_per_unit: true,
   }) });
-  await wrap(<ServiceDetail artistId="a1" serviceId="s1" onCheckAvailability={jest.fn()} onRequestQuote={jest.fn()} />);
+  await wrap(<ServiceDetail artistId="a1" serviceId="s1" onCheckAvailability={jest.fn()} onRequestQuote={jest.fn()} onMessageArtist={jest.fn()} messaging={false} />);
 
   expect(await screen.findByText('Duration · per person')).toBeTruthy();
   expect(screen.getByText('40 min')).toBeTruthy();
@@ -129,7 +129,7 @@ it('shows a per-person time and what it comes to for the people picked', async (
 it('asks for a quote instead of booking a made-to-order service', async () => {
   send.mockResolvedValue({ status: 200, json: withRules({ fulfilment: 'made_to_order' }) });
   const onQuote = jest.fn();
-  await wrap(<ServiceDetail artistId="a1" serviceId="s1" onCheckAvailability={jest.fn()} onRequestQuote={onQuote} />);
+  await wrap(<ServiceDetail artistId="a1" serviceId="s1" onCheckAvailability={jest.fn()} onRequestQuote={onQuote} onMessageArtist={jest.fn()} messaging={false} />);
 
   expect(await screen.findByText('Made to order')).toBeTruthy();
   expect(screen.queryByText('Check availability')).toBeNull();

@@ -22,6 +22,7 @@ import { AnswerList } from '../catalog/AnswerList';
 import { QuantityPicker } from '../common/QuantityPicker';
 import { MAX_QUANTITY, countLabel, unitWord } from '../../utils/catalog/units';
 import { BookingPolicy } from './BookingPolicy';
+import { MorePeopleHint } from './MorePeopleHint';
 
 const HERO_RATIO = 0.62;
 
@@ -37,11 +38,15 @@ interface ServiceDetailProps {
   onCheckAvailability: (service: PublicService, addons: BookingAddonPick[], quantity: number) => void;
   /** Made-to-order services are quoted, not booked: opens an enquiry about this service with what was picked. */
   onRequestQuote: (service: PublicService, addons: BookingAddonPick[], quantity: number) => void;
+  /** A package is priced for one booking: "Booking for more people?" opens the chat with the artist. */
+  onMessageArtist: () => void;
+  /** The chat is being opened. */
+  messaging: boolean;
 }
 
 /** Design "Service detail": a photo of the artist's work, category, name, rating and artist, the starting price
  *  and duration, what's included, add-ons to pick, and "Check availability" under a running estimate. */
-export function ServiceDetail({ artistId, serviceId, onCheckAvailability, onRequestQuote }: ServiceDetailProps) {
+export function ServiceDetail({ artistId, serviceId, onCheckAvailability, onRequestQuote, onMessageArtist, messaging }: ServiceDetailProps) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
@@ -101,6 +106,7 @@ export function ServiceDetail({ artistId, serviceId, onCheckAvailability, onRequ
               <AppText variant="subtitle" style={{ color: theme.colors.textPrimary }}>{formatDuration(service.duration_minutes)}</AppText>
             </View>
           </View>
+          {!perUnit && !quoted ? <MorePeopleHint onMessage={onMessageArtist} busy={messaging} /> : null}
           {quoted ? (
             <View style={{ borderRadius: theme.radii.md, backgroundColor: theme.colors.brandSoft, padding: theme.spacing[3] }}>
               <AppText variant="label" style={{ color: theme.colors.textPrimary }}>Made to order</AppText>
