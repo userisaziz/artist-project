@@ -248,12 +248,16 @@ def _field(key: str, label: str, scope: str, kind: str, **extra) -> dict:
     return {"key": key, "label": label, "scope": scope, "type": kind, **extra}
 
 
-# Category slug → (fulfilment or None to inherit, its own fields). Seeded only onto rows an admin hasn't set up.
-# What per-unit services in each category are counted in by default.
+# What per-unit services in each category are counted in by default (the admin's "Priced per"). People-based
+# subcategories say "person" themselves rather than only inheriting it, so they stay per person if a parent changes.
 CATEGORY_UNITS: dict[str, str] = {
     "mehendi": "person",
+    "party-mehendi": "person",
+    "arabic-mehendi": "person",
     "makeup": "person",
+    "party-makeup": "person",
     "hair": "person",
+    "hair-styling": "person",
     "art": "piece",
     "custom-cards": "card",
     "gift-boxes": "box",
@@ -261,6 +265,7 @@ CATEGORY_UNITS: dict[str, str] = {
     "photography": "hour",
 }
 
+# Category slug → (fulfilment or None to inherit, its own fields). Seeded only onto rows an admin hasn't set up.
 CATEGORY_RULES: dict[str, tuple[str | None, list[dict]]] = {
     "mehendi": (
         "appointment",
@@ -357,23 +362,28 @@ CATEGORY_RULES: dict[str, tuple[str | None, list[dict]]] = {
     ),
 }
 
+# A service done once per guest: priced per person from one, and booked for as long as each guest takes.
+PER_PERSON: dict[str, Any] = {
+    "pricing_unit": "per_unit",
+    "quantity_unit": "person",
+    "min_quantity": 1,
+    "duration_per_unit": True,
+}
+
 # (business, template) → pricing (package, or per unit with a unit and minimum) and listing details.
 SERVICE_OPTIONS: dict[tuple[str, str], dict] = {
     ("Henna by Priya", "Bridal Full Hands + Legs"): {
         "attributes": {"coverage": "Full arms", "styles": ["Indian", "Indo-Arabic"]}
     },
-    ("Ayesha Arabic Mehendi", "Arabic Full Hands"): {"attributes": {"coverage": "Up to wrists", "styles": ["Arabic"]}},
-    ("Ayesha Arabic Mehendi", "Eid Special Mehendi"): {
-        "pricing_unit": "per_unit",
-        "quantity_unit": "person",
-        "attributes": {"styles": ["Arabic", "Minimal"]},
+    ("Henna by Priya", "Simple Hands"): PER_PERSON,
+    ("Ayesha Arabic Mehendi", "Arabic Full Hands"): {
+        **PER_PERSON,
+        "attributes": {"coverage": "Up to wrists", "styles": ["Arabic"]},
     },
+    ("Ayesha Arabic Mehendi", "Eid Special Mehendi"): {**PER_PERSON, "attributes": {"styles": ["Arabic", "Minimal"]}},
     ("Glam by Sneha", "HD Bridal Makeup"): {"attributes": {"hair_included": False, "trial": True}},
-    ("Glam by Sneha", "Softeye Party Look"): {
-        "pricing_unit": "per_unit",
-        "quantity_unit": "person",
-        "attributes": {"hair_included": False},
-    },
+    ("Glam by Sneha", "Softeye Party Look"): {**PER_PERSON, "attributes": {"hair_included": False}},
+    ("Kavitha Hair Studio", "Iron Haman / Blow Dry"): PER_PERSON,
     ("Bridal Studio by Aisha", "HD Bridal Makeup"): {"attributes": {"hair_included": True, "trial": True}},
     ("Qalam Calligraphy Studio", "Arabic Name Calligraphy Frame"): {
         "pricing_unit": "per_unit",
@@ -871,6 +881,7 @@ BOOKINGS: dict[str, list[BookingRow]] = {
             -12,
             5,
             BookingStatus.completed,
+            guests=3,
             answers={"occasion": "Party"},
             note="For my fiancée and her two cousins.",
         ),
@@ -1494,8 +1505,13 @@ def seed_images() -> int:
 
 
 def _apply_rules(category: Category) -> None:
-    """Seed a category's fulfilment and fields, unless an admin has already set either."""
-    if category.slug not in CATEGORY_RULES or category.fulfilment is not None or category.field_schema:
+    """Seed a category's fulfilment and fields, unless an admin has already set either; a subcategory with no rules
+    of its own still gets its default unit while it has none."""
+    if category.slug not in CATEGORY_RULES:
+        if category.default_unit is None:
+            category.default_unit = CATEGORY_UNITS.get(category.slug)
+        return
+    if category.fulfilment is not None or category.field_schema:
         return
     fulfilment, fields = CATEGORY_RULES[category.slug]
     category.fulfilment = fulfilment
@@ -1843,7 +1859,8 @@ async def seed_bookings(
             fields = service_rules.scoped(catalog_fields.FieldScope.booking)
             answers = catalog_fields.validate_values(fields, row.answers)
             lines = booking_service.addon_lines(item, _picks(row, item))
-            start = _start(row.tag, _day(today, row.day), week, off, item.duration_minutes, row.slot, row.day >= 0)
+            minutes = item.booked_minutes(row.guests)
+            start = _start(row.tag, _day(today, row.day), week, off, minutes, row.slot, row.day >= 0)
             booking = booking_service.new_booking(
                 settings,
                 now,
@@ -1857,7 +1874,7 @@ async def seed_bookings(
                         booking_service.NewBookingItem(
                             service_id=item.id,
                             service_name=item.display_name,
-                            duration_minutes=item.duration_minutes,
+                            duration_minutes=minutes,
                             unit_price_paise=item.price_paise,
                             quantity=row.guests,
                             quantity_unit=item.quantity_unit if item.pricing_unit == PricingUnit.per_unit else None,
