@@ -16,7 +16,9 @@ import { CUSTOM_STATUS_PILL, groupMyServices } from '../../src/utils/artist-serv
 import { CustomServiceSheet } from '../../src/components/artist-services/CustomServiceSheet';
 import { ServicePriceSheet } from '../../src/components/artist-services/ServicePriceSheet';
 import { AddServiceSheet } from '../../src/components/artist-onboarding/AddServiceSheet';
-import { formatDuration, formatPrice } from '../../src/utils/common/format';
+import { formatPrice } from '../../src/utils/common/format';
+import { serviceTimeLabel } from '../../src/utils/common/service-time';
+import { unitWord } from '../../src/utils/catalog/units';
 import { errorMessage } from '../../src/core/api/error-message';
 import type { ServiceItem } from '../../src/types/artist-onboarding/artist-onboarding';
 
@@ -149,11 +151,13 @@ function ServiceRow({ service, confirming, deleting, onEdit, onAskDelete, onCanc
   const theme = useTheme();
   const custom = service.template_id === null;
   const pill = custom ? CUSTOM_STATUS_PILL[service.status] : null;
+  const noun = (n: number) => unitWord(service.quantity_unit, n);
+  const each = service.pricing_unit === 'per_unit' ? ` / ${noun(1)}` : '';
   return (
     <Card style={{ gap: 6 }}>
       {pill ? <StatusPill label={pill.label} tone={pill.tone} /> : null}
       <AppText variant="subtitle" style={{ fontSize: 15, color: theme.colors.textPrimary }}>{service.name}</AppText>
-      <AppText variant="label" style={{ color: theme.colors.textMuted }}>{`${formatPrice(service.price_paise)} · ${formatDuration(service.duration_minutes)}`}</AppText>
+      <AppText variant="label" style={{ color: theme.colors.textMuted }}>{`${formatPrice(service.price_paise)}${each} · ${serviceTimeLabel(service, noun)}`}</AppText>
       {custom && service.status === 'rejected' && service.rejection_reason ? (
         <AppText variant="caption" style={{ color: theme.colors.error }}>{`Reason: ${service.rejection_reason}`}</AppText>
       ) : null}

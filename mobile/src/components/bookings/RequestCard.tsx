@@ -9,7 +9,7 @@ import { useTheme } from '../../core/theme/theme-provider';
 import { customerName } from '../../utils/bookings/status';
 import { formatWhen, timeLeft } from '../../utils/common/time';
 import { formatDuration, formatMaybePrice } from '../../utils/common/format';
-import { bookingItems, itemTitle } from '../../utils/bookings/items';
+import { bookingItems, itemTitle, showsBookedTime } from '../../utils/bookings/items';
 import { Countdown } from './Countdown';
 import type { Booking } from '../../types/bookings/bookings';
 
@@ -67,7 +67,7 @@ export function RequestCard({ booking, now, busy, error, onAccept, onDecline, on
       </PressableFeedback>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: 14 }}>
         {cell(several ? `${items.length} services` : 'Service', items.map(itemTitle).join(' + '))}
-        {cell('When', several ? `${formatWhen(booking.start_at)} · ${formatDuration(booking.duration_minutes)}` : formatWhen(booking.start_at))}
+        {cell('When', showsBookedTime(items) ? `${formatWhen(booking.start_at)} · ${formatDuration(booking.duration_minutes)}` : formatWhen(booking.start_at))}
         {cell('Where', booking.address)}
         {cell('You earn', formatMaybePrice(booking.artist_earning_paise), theme.colors.brand)}
       </View>

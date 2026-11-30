@@ -49,6 +49,17 @@ it('shows the error with Try again when the categories fail to load, then the se
   expect(screen.getByRole('button', { name: 'Add a custom service' })).toBeTruthy();
 });
 
+it('states a per-person service’s price and time per person', async () => {
+  const party = { ...templateServiceFixture, id: 'party', template_id: 4, name: 'Party makeup', price_paise: 150000, duration_minutes: 40, pricing_unit: 'per_unit' as const, quantity_unit: 'person' as const, duration_per_unit: true };
+  const perPerson = { ...profile, services: [templateServiceFixture, party] };
+  client.setQueryData(profileKey, perPerson);
+  send.mockImplementation(async (req: TransportRequest) => ({ status: 200, json: req.path === '/categories' ? tree : perPerson }));
+  await wrap(<MyServices />);
+
+  expect(await screen.findByText('₹1,500 / person · 40 min per person')).toBeTruthy();
+  expect(screen.getByText('₹15,000 · 2 hr')).toBeTruthy(); // a package: its price and duration
+});
+
 it('shows a loading state while the categories load', async () => {
   const waiting: (() => void)[] = [];
   send.mockImplementation((req: TransportRequest) => new Promise((resolve) => { waiting.push(() => resolve(ok(req))); }));

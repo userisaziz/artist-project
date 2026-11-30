@@ -18,7 +18,7 @@ import { useNow } from '../../hooks/common/use-now';
 import { STATUS_PILL, customerName } from '../../utils/bookings/status';
 import { formatWhen } from '../../utils/common/time';
 import { formatDuration, formatMaybePrice, formatPrice } from '../../utils/common/format';
-import { bookingItems, itemTitle } from '../../utils/bookings/items';
+import { bookingItems, itemDurationLabel, itemTitle, showsBookedTime } from '../../utils/bookings/items';
 import { openDirections } from '../../utils/common/maps';
 import { amountToCollect } from '../../utils/bookings/pricing';
 import { confirmComplete } from '../../utils/bookings/confirm-complete';
@@ -85,6 +85,7 @@ export function ArtistBookingDetail({ bookingId, onMessage, isOpeningChat }: Art
             {items.map((item, i) => (
               <View key={item.id}>
                 <InfoRow label={several ? `Service ${i + 1}` : 'Service'} value={itemTitle(item)} />
+                {showsBookedTime(items) ? <InfoRow label="Takes" value={itemDurationLabel(item)} /> : null}
                 <AddonLines lines={item.addons} />
               </View>
             ))}

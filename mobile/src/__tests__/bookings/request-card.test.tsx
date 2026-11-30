@@ -30,6 +30,13 @@ it('keeps a typed decline reason with its own request when the card is reused fo
   expect(onDecline).toHaveBeenCalledWith('Fully booked that day');
 });
 
+it('spells out the booked time for several people of a per-person service', async () => {
+  const party = bookingFixture({ status: 'requested', service_name: 'Party makeup', quantity: 5, quantity_unit: 'person', duration_minutes: 200 });
+  await render(card(party));
+  expect(screen.getByText('Party makeup × 5 people')).toBeTruthy();
+  expect(screen.getByText(/ · 3 hr 20 min$/)).toBeTruthy();
+});
+
 it('stops offering Accept and Decline once the request has expired', async () => {
   await render(card(bookingFixture({ status: 'requested', expires_at: '2030-10-30T05:59:00Z' })));
   expect(screen.queryByRole('button', { name: /^Accept/ })).toBeNull();

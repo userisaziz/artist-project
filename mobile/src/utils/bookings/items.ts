@@ -1,5 +1,6 @@
 import type { Booking, BookingItem } from '../../types/bookings/bookings';
 import { quantityLabel } from './addons';
+import { formatDuration } from '../common/format';
 
 /** The services on a booking. A booking cached before items existed has none, so its legacy fields stand in as
  *  the one item it was. */
@@ -37,6 +38,18 @@ export function itemServicePaise(item: BookingItem): number {
 export function itemTitle(item: BookingItem): string {
   const count = quantityLabel(item.quantity, item.quantity_unit, item.quantity_unit !== null);
   return count ? `${item.service_name} × ${count}` : item.service_name;
+}
+
+/** How long an item books the artist: "3 hr 20 min for 5 people" for several units of a per-unit service (the server
+ *  already timed it by the quantity when it is timed per unit), else the duration. */
+export function itemDurationLabel(item: BookingItem): string {
+  const count = item.quantity > 1 ? quantityLabel(item.quantity, item.quantity_unit, item.quantity_unit !== null) : undefined;
+  return count ? `${formatDuration(item.duration_minutes)} for ${count}` : formatDuration(item.duration_minutes);
+}
+
+/** Whether a booking's length is worth spelling out next to its start: several services, or several units of one. */
+export function showsBookedTime(items: BookingItem[]): boolean {
+  return items.length > 1 || items.some((i) => i.quantity_unit !== null && i.quantity > 1);
 }
 
 /** A booking's items as order-summary lines: each service with its own add-ons. */

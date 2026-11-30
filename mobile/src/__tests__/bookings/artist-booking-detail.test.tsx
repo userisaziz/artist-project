@@ -145,6 +145,9 @@ it('shows each service of a multi-service booking, its add-ons and answers, and 
   expect(screen.getByText('Guest mehendi × 2')).toBeTruthy();
   expect(screen.getByText('4 hr')).toBeTruthy();
   expect(screen.getByLabelText('From the customer: Bridal Classic')).toBeTruthy();
+  // Each service's own time, the per-person one for its people.
+  expect(screen.getByText('3 hr')).toBeTruthy();
+  expect(screen.getByText('1 hr for 2 people')).toBeTruthy();
 });
 
 it('a multi-service request card names every service', async () => {
