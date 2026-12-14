@@ -4,7 +4,8 @@ Idempotent — every block checks for its own rows first (slugs / phones / user_
 adds nothing. Seeds: catalog categories + subcategories + service templates with their rules, an admin, customers,
 and artist profiles (approved + one pending) with services, addons and portfolio photos, plus avatar
 and service photos; image assets are uploaded to R2 by `seed_images`. Then the demo activity the screens read:
-weekly working hours and days off, bookings across every status, reviews of the completed ones.
+weekly working hours and days off, bookings across every status, reviews of the completed ones, each approved
+artist's shop (its payment and delivery defaults plus two products), and orders walking the fulfilment steps.
 
 Bookings, money and answers go through the app's own code (`booking.service.new_booking`, `catalog.fields`), so a
 seeded row is what the API would have written — including deterministic codes, because `new_code()` is random and
@@ -12,7 +13,7 @@ a random code would add a second copy of every row on the next run.
 """
 
 import asyncio
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from hashlib import blake2b
 from pathlib import Path
 from typing import Any, NamedTuple
@@ -42,6 +43,10 @@ from app.core.database import SessionLocal, engine
 from app.review.filters import review_flag
 from app.review.models import PUBLIC_REVIEW, Review
 from app.shared.enums import ArtistStatus, BookingStatus, CategoryStatus, ReviewStatus, UserRole
+from app.shop import order_service as shop_orders
+from app.shop.constants import OrderStatus, ProductStatus
+from app.shop.models import Order, OrderEvent, OrderItem, Product, ProductPhoto, ShopSettings
+from app.shop.shaping import accepted
 from app.upload.config import get_upload_settings
 from app.upload.service import r2_client
 from app.user.models import User, UserAddress
@@ -1464,6 +1469,260 @@ REVIEWS: list[ReviewRow] = [
     ),
 ]
 
+
+class ProductSeed(NamedTuple):
+    """One shop product. `photos` is how many images it gets, numbered `shop-1.jpg`, `shop-2.jpg`, … in the
+    artist's folder (see `_shop_keys`), so the grid never shows the empty frame the UI review flagged."""
+
+    name: str
+    category: str  # shop.constants.CATEGORIES: henna | makeup | hair | prints
+    price_paise: int
+    mrp_paise: int | None  # the strike-through price; must not be below price
+    stock: int  # what is on the shelf now, after the seeded orders below took theirs
+    description: str
+
+
+class ShopSeed(NamedTuple):
+    """An artist's shop: how they take money, what they charge to deliver, and what they sell."""
+
+    pay_on_delivery: bool
+    pay_before_shipping: bool
+    delivery_fee_paise: int
+    free_delivery_over_paise: int | None
+    products: tuple[ProductSeed, ...]
+
+
+class OrderLine(NamedTuple):
+    product: str  # a name in that shop's products
+    quantity: int
+
+
+class OrderSeed(NamedTuple):
+    """One order and how far it got: `steps` counts the moves along placed → confirmed → shipped → delivered,
+    or `cancelled_by` says who called it off before it shipped."""
+
+    tag: str
+    business: str
+    customer: str
+    method: str  # pay_on_delivery | pay_before_shipping, and it must be one that shop accepts
+    day: int  # days from the seeder's date; negative for orders already behind us
+    steps: int = 0
+    tracking: str | None = None  # what the courier calls it, once it has left the shop
+    cancelled_by: str | None = None  # customer | artist | admin
+    reason: str | None = None
+    lines: tuple[OrderLine, ...] = ()
+    address: str | None = None
+
+
+SHOPS: dict[str, ShopSeed] = {
+    "Henna by Priya": ShopSeed(
+        True,
+        False,
+        4900,
+        99900,
+        (
+            ProductSeed(
+                "Organic Mehendi Cone Pack (6 cones)",
+                "henna",
+                45000,
+                60000,
+                24,
+                "Six cones of her own henna, frozen fresh and sent in an insulated sleeve. Keeps for a month "
+                "in the freezer.",
+            ),
+            ProductSeed(
+                "Aftercare Balm & Lemon Oil Kit",
+                "henna",
+                38000,
+                None,
+                31,
+                "The two things that make a design last a week: a balm for the first night and a lemon oil "
+                "for the morning after.",
+            ),
+        ),
+    ),
+    "Glam by Sneha": ShopSeed(
+        False,
+        True,
+        4900,
+        149900,
+        (
+            ProductSeed(
+                "Bridal Touch-Up Kit",
+                "makeup",
+                55000,
+                69000,
+                9,
+                "The compact, the lip colour and the powders she uses on a bride, packed for the mandap and "
+                "the photographs after.",
+            ),
+            ProductSeed(
+                "HD Setting Spray Duo",
+                "makeup",
+                32000,
+                39000,
+                18,
+                "Two 120ml sprays, one matte and one dewy, for Hyderabad summers.",
+            ),
+        ),
+    ),
+    "Bridal Studio by Aisha": ShopSeed(
+        True,
+        True,
+        4900,
+        99900,
+        (
+            ProductSeed(
+                "Handwork Pins & Clips Set",
+                "hair",
+                22000,
+                28000,
+                26,
+                "Forty hand-finished pins, matching the jewellery tone you pick at the trial.",
+            ),
+            ProductSeed(
+                "Bridal Veil Comb",
+                "hair",
+                41000,
+                None,
+                4,
+                "A wired comb that holds a heavy veil through a six-hour day. Made in batches of ten.",
+            ),
+        ),
+    ),
+    "Frames by Rahul": ShopSeed(
+        False,
+        True,
+        9900,
+        499900,
+        (
+            ProductSeed(
+                "Wedding Highlight Canvas (16x20)",
+                "prints",
+                185000,
+                225000,
+                7,
+                "One frame from your gallery, printed on cotton canvas and stretched in his Mumbai studio.",
+            ),
+            ProductSeed(
+                "Framed Portrait Print (A3)",
+                "prints",
+                95000,
+                120000,
+                15,
+                "Any photograph from a shoot he covered, on archival paper in a solid teak frame.",
+            ),
+        ),
+    ),
+    "Paper Petals Cards": ShopSeed(
+        True,
+        False,
+        4900,
+        99900,
+        (
+            ProductSeed(
+                "Handmade Eid Card Set (10)",
+                "prints",
+                34000,
+                42000,
+                22,
+                "Ten folded cards on handmade cotton paper, with envelopes and a gold foil greeting of your choosing.",
+            ),
+            ProductSeed(
+                "Nicco Leaf Wedding Invites (25)",
+                "prints",
+                125000,
+                150000,
+                12,
+                "Twenty-five pressed-leaf invites, tied with jute. Each one is cut by hand, so a set takes ten days.",
+            ),
+        ),
+    ),
+    "Resin & Bloom Crafts": ShopSeed(
+        True,
+        True,
+        4900,
+        199900,
+        (
+            ProductSeed(
+                "Pressed Flower Coaster Set (4)",
+                "prints",
+                48000,
+                60000,
+                11,
+                "Four resin coasters with gundelia and marigold from her own balcony, cork-backed.",
+            ),
+            ProductSeed(
+                "Resin Name Plate (12 inch)",
+                "prints",
+                92000,
+                None,
+                5,
+                "A lit or unlit name plate cast to order. Her studio measures for the wall before pouring.",
+            ),
+        ),
+    ),
+}
+
+# Five orders across four shops: one waiting to be packed, one packed, one on the way, one home, one called off.
+ORDERS: list[OrderSeed] = [
+    OrderSeed(
+        "ord-1",
+        "Henna by Priya",
+        _FATIMA,
+        "pay_on_delivery",
+        -1,
+        0,
+        lines=(OrderLine("Organic Mehendi Cone Pack (6 cones)", 2),),
+    ),
+    OrderSeed(
+        "ord-2",
+        "Bridal Studio by Aisha",
+        _ZOYA,
+        "pay_before_shipping",
+        -6,
+        1,
+        lines=(
+            OrderLine("Handwork Pins & Clips Set", 1),
+            OrderLine("Bridal Veil Comb", 1),
+        ),
+    ),
+    OrderSeed(
+        "ord-3",
+        "Frames by Rahul",
+        _ANANYA,
+        "pay_before_shipping",
+        -13,
+        2,
+        tracking="DTDC 55830192HYD",
+        lines=(OrderLine("Wedding Highlight Canvas (16x20)", 1),),
+    ),
+    OrderSeed(
+        "ord-4",
+        "Paper Petals Cards",
+        _ARJUN,
+        "pay_on_delivery",
+        -22,
+        3,
+        tracking="BlueDart 7742051933",
+        lines=(
+            OrderLine("Handmade Eid Card Set (10)", 3),
+            OrderLine("Nicco Leaf Wedding Invites (25)", 1),
+        ),
+    ),
+    OrderSeed(
+        "ord-5",
+        "Resin & Bloom Crafts",
+        _MEERA,
+        "pay_on_delivery",
+        -9,
+        1,
+        cancelled_by="customer",
+        reason="We moved the date, so nothing to hang yet.",
+        lines=(OrderLine("Pressed Flower Coaster Set (4)", 2),),
+    ),
+]
+
 ADMIN_PHONE = "+919800000000"
 
 ASSETS_DIR = Path(__file__).resolve().parent / "seed-assets"
@@ -1560,6 +1819,9 @@ async def seed_user(session, phone, first, last, roles, active_role) -> User:
     if user is None:
         user = User(phone=phone, first_name=first, last_name=last, is_phone_verified=True, active_role=active_role)
         session.add(user)
+    elif not user.first_name and not user.last_name:
+        # A test sign-in leaves a nameless account behind; screens that read the other party's name show a blank.
+        user.first_name, user.last_name = first, last
     for role in roles:
         user.grant(role)
     await session.flush()
@@ -1571,7 +1833,7 @@ def _asset_keys(business: str) -> tuple[str | None, list[str]]:
 
     Artists without a folder under seed-assets/seed/ get (None, []): their rows go in without photos rather than
     borrowing another artist's (a henna photo on a photographer's profile would mislead)."""
-    slug = business.replace(" ", "-").replace("&", "and").lower()
+    slug = _slug(business)
     if not (ASSETS_DIR / "seed" / slug).is_dir():
         return None, []
     return f"seed/{slug}/avatar.jpg", [f"seed/{slug}/cover-1.jpg", f"seed/{slug}/cover-2.jpg"]
@@ -1677,9 +1939,10 @@ def _code(prefix: str, tag: str) -> str:
     """A code out of a seed tag: six characters of the app's own alphabet, so a row keeps its code across runs.
 
     `booking.utils.new_code()` is random, and a random code makes an existence probe miss its own rows — every rerun
-    would add a second copy of the whole dataset.
+    would add a second copy of the whole dataset. Six characters, because a shorter code collides: two tags that
+    hash alike look, to the probe, like a row that is already seeded.
     """
-    digest = blake2b(tag.encode(), digest_size=3).digest()
+    digest = blake2b(tag.encode(), digest_size=6).digest()
     return f"{prefix}-" + "".join(CODE_ALPHABET[byte % len(CODE_ALPHABET)] for byte in digest)
 
 
@@ -1828,6 +2091,9 @@ async def seed_bookings(
     settings = get_booking_settings()
     services = await _services(session, profiles)
     today = rules.ist_today(now)
+    codes = [_code("BK", row.tag) for rows in BOOKINGS.values() for row in rows]
+    if len(set(codes)) != len(codes):
+        raise ValueError("two booking tags hash to the same code, so one of them would never be written")
     made: dict[str, Booking] = {}
     added = 0
     for business, rows in BOOKINGS.items():
@@ -1956,6 +2222,147 @@ async def seed_reviews(session, now: datetime, made: dict[str, Booking]) -> int:
     return added
 
 
+_ORDER_STEPS = [OrderStatus.placed, OrderStatus.confirmed, OrderStatus.shipped, OrderStatus.delivered]
+
+
+def _slug(business: str) -> str:
+    """A business name as its seed-assets folder."""
+    return business.replace(" ", "-").replace("&", "and").lower()
+
+
+def _shop_key(business: str, position: int) -> str:
+    """The n-th product of a shop's own photo, in the seed-assets layout."""
+    return f"seed/{_slug(business)}/shop-{position}.jpg"
+
+
+async def seed_shop(session, profiles: dict[str, ArtistProfile]) -> int:
+    """Shops, products and one photograph each: the tab opens on a grid, and a product without a photo opens on an
+    empty frame, so every row here carries a key of the layout `_shop_key` writes and `seed_images` checks."""
+    added = 0
+    for business, shop in SHOPS.items():
+        artist_id = profiles[business].id
+        if await session.get(ShopSettings, artist_id) is None:
+            session.add(
+                ShopSettings(
+                    artist_id=artist_id,
+                    pay_on_delivery=shop.pay_on_delivery,
+                    pay_before_shipping=shop.pay_before_shipping,
+                    delivery_fee_paise=shop.delivery_fee_paise,
+                    free_delivery_over_paise=shop.free_delivery_over_paise,
+                )
+            )
+            added += 1
+        for position, product in enumerate(shop.products, start=1):
+            row = (
+                await session.execute(
+                    select(Product).where(Product.artist_id == artist_id, Product.name == product.name)
+                )
+            ).scalar_one_or_none()
+            if row is None:
+                row = Product(
+                    artist_id=artist_id,
+                    name=product.name,
+                    description=product.description,
+                    category=product.category,
+                    price_paise=product.price_paise,
+                    mrp_paise=product.mrp_paise,
+                    # The shelf count as it reads now, orders below included: the app takes stock at checkout and
+                    # gives it back on a cancellation, and this literal is what is left after both of those.
+                    stock=product.stock,
+                    is_active=True,
+                    status=ProductStatus.live,
+                )
+                session.add(row)
+                await session.flush()
+                added += 1
+            key = _shop_key(business, position)
+            if (await session.execute(select(ProductPhoto.id).where(ProductPhoto.storage_key == key))).first() is None:
+                # 1024 square, the size the seed images are generated at; the card asks for a thumb of it.
+                session.add(ProductPhoto(product_id=row.id, storage_key=key, width=1024, height=1024, sort_order=0))
+                added += 1
+    await session.flush()
+    return added
+
+
+async def seed_orders(session, now: datetime, users: dict[str, User], profiles: dict[str, ArtistProfile]) -> int:
+    """Orders in every state the tabs list, with the timeline each step really writes: one event per move a day
+    apart, money by the shop's own `delivery_fee`, tracking when it ships, and the paid mark when a
+    pay-before-shipping shop sends the parcel off."""
+    today = rules.ist_today(now)
+    added = 0
+    for row in ORDERS:
+        code = _code("AT", row.tag)  # shop orders take the same alphabet as bookings
+        if (await session.execute(select(Order.id).where(Order.code == code))).first() is not None:
+            continue
+        artist_id = profiles[row.business].id
+        products = {
+            p.name: p for p in (await session.execute(select(Product).where(Product.artist_id == artist_id))).scalars()
+        }
+        lines = []
+        for line in row.lines:
+            product = products.get(line.product)
+            if product is None:
+                raise ValueError(f"{row.tag}: {row.business} doesn't sell “{line.product}”")
+            lines.append((product, line.quantity))
+        settings = await session.get(ShopSettings, artist_id)
+        # The same intersection the checkout takes: every line must accept the method the customer chose.
+        allowed = set.intersection(*(set(accepted(product, settings)) for product, _ in lines))
+        if row.method not in allowed:
+            raise ValueError(f"{row.tag}: {row.business} doesn't take {row.method}")
+        if row.cancelled_by not in (None, "customer", "artist", "admin"):
+            raise ValueError(f"{row.tag}: cancelled_by is customer, artist, admin or nothing")
+        if row.cancelled_by and row.steps > 1:
+            raise ValueError(f"{row.tag}: only an unshipped order can be cancelled")
+        if row.steps >= 2 and not row.tracking:
+            raise ValueError(f"{row.tag}: a shipped order shows a tracking number")
+        placed = datetime.combine(_day(today, row.day), time(11), tzinfo=rules.IST)
+        steps = row.steps + bool(row.cancelled_by)
+        if placed + timedelta(days=steps) > now:
+            raise ValueError(f"{row.tag}: {row.day} isn't far enough back for {steps} steps of history")
+        events = [
+            OrderEvent(status=step, at=placed + timedelta(days=index))
+            for index, step in enumerate(_ORDER_STEPS[: row.steps + 1])
+        ]
+        if row.cancelled_by:
+            events.append(OrderEvent(status=OrderStatus.cancelled, at=placed + timedelta(days=row.steps + 2)))
+        shipped_at = events[2].at if row.steps >= 2 else None
+        subtotal = sum(product.price_paise * quantity for product, quantity in lines)
+        fee = shop_orders.delivery_fee(settings, subtotal)
+        session.add(
+            Order(
+                code=code,
+                customer_id=users[row.customer].id,
+                artist_id=artist_id,
+                status=OrderStatus.cancelled if row.cancelled_by else _ORDER_STEPS[row.steps],
+                payment_method=row.method,
+                # The paid mark lands where the app puts it: only a shop that wants money first, and only with the
+                # parcel. A pay-on-delivery order is never marked here.
+                paid_at=shipped_at if row.method == "pay_before_shipping" else None,
+                address=row.address or _ADDRESS_BY_PHONE[row.customer],
+                subtotal_paise=subtotal,
+                delivery_fee_paise=fee,
+                total_paise=subtotal + fee,
+                tracking=row.tracking if shipped_at else None,
+                cancelled_by=row.cancelled_by,
+                cancel_reason=clean_reason(row.reason) if row.cancelled_by else None,
+                items=[
+                    OrderItem(
+                        product_id=product.id,
+                        name=product.name,
+                        unit_price_paise=product.price_paise,
+                        quantity=quantity,
+                    )
+                    for product, quantity in lines
+                ],
+                events=events,
+                created_at=placed,
+            )
+        )
+        added += 1
+    await session.flush()
+    return added
+
+
 def _now() -> datetime:
     return datetime.now(UTC)
 
@@ -1978,18 +2385,25 @@ async def main() -> None:
         schedule = await seed_schedule(session, now, profiles)
         made, bookings = await seed_bookings(session, now, users, profiles)
         reviews = await seed_reviews(session, now, made)
+        store = await seed_shop(session, profiles)
+        orders = await seed_orders(session, now, users, profiles)
         await session.commit()
     await engine.dispose()
     subs = sum(len(c[2]) for c in CATALOG)
     templates = sum(len(t) for c in CATALOG for _n, _s, t in c[2])
     approved = sum(1 for a in ARTISTS if a[8] is ArtistStatus.approved)
     planned = sum(len(rows) for rows in BOOKINGS.values())
+    products = sum(len(shop.products) for shop in SHOPS.values())
     print(
         f"Seeded: catalog ({len(CATALOG)} categories, {subs} subcategories, {templates} service templates), 1 admin, "
         f"{len(CUSTOMERS)} customers, {len(ARTISTS)} artists ({approved} approved, {len(ARTISTS) - approved} pending) "
-        f"with services/addons/portfolio, {planned} bookings, {len(REVIEWS)} reviews, working hours and days off."
+        f"with services/addons/portfolio, working hours and days off, {planned} bookings, {len(REVIEWS)} reviews, "
+        f"{len(SHOPS)} shops with {products} products, {len(ORDERS)} orders."
     )
-    print(f"New rows this run: {images} uploads, {schedule} schedule, {bookings} bookings, {reviews} reviews.")
+    print(
+        f"New rows this run: {images} uploads, {schedule} schedule, {bookings} bookings, {reviews} reviews, "
+        f"{store} shop, {orders} orders."
+    )
 
 
 if __name__ == "__main__":

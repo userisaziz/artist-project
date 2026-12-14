@@ -18,3 +18,6 @@ logs/
 # test coverage
 .coverage
 htmlcov/
+
+# generated design-tool runtime sidecars
+.image-slots.state.json
